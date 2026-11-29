@@ -168,6 +168,9 @@ input[type="range"]{flex:1;padding:0;border:none;background:transparent;accent-c
 .loop-actions{display:flex;flex-direction:column;gap:5px;flex:none;justify-content:center;align-items:stretch}
 .loop-actions .del{align-self:center}
 .loop-speed-badge{display:inline-block;border:1.5px solid transparent;border-radius:999px;padding:.12em.7em;font-size:.78rem;font-weight:900;margin-left:.45em;vertical-align:middle;letter-spacing:.02em}
+.loop-set-tags{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.loop-set-tag{display:inline-block;border:1.5px solid var(--teal);background:var(--teal-soft);color:var(--teal);border-radius:999px;padding:.1em.6em;font-size:.74rem;font-weight:800;line-height:1.45;white-space:nowrap;max-width:12em;overflow:hidden;text-overflow:ellipsis}
+.loop-set-none{display:inline-block;border:1.5px dashed var(--line2);background:var(--panel2);color:var(--ink2);border-radius:999px;padding:.1em.6em;font-size:.74rem;font-weight:700;line-height:1.45;white-space:nowrap}
 .loop-item .act-activate.loop-off{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:900}
 .loop-item .act-activate.loop-off:hover{border-color:var(--danger);filter:brightness(1.08)}
 @media (prefers-color-scheme: dark){.loop-item .act-activate.loop-off{color:#2b100c}}
@@ -233,6 +236,17 @@ input[type="range"].hold-fader{touch-action:pan-y;-webkit-touch-callout:none}
 input[type="range"].hold-fader.fader-pressing{box-shadow:0 0 0 3px var(--accent-soft);border-radius:999px}
 input[type="range"].hold-fader.fader-armed{box-shadow:0 0 0 3px var(--accent);border-radius:999px;cursor:grabbing}
 .loop-edit{width:100%;border-top:1.5px dashed var(--line2);padding-top:10px;margin-top:2px;display:flex;flex-direction:column;gap:10px}
+/* When the loop edit form is scrolled into view (it opens in place
+   when a loop starts playing), keep its top clear of the bars pinned
+   above the content: the sticky mode bar always, and the docked
+   mini player (with the shrunken video) while docked. On desktop
+   the loop list is its own sticky scrolling card, parked below the
+   dock by the body.docked .loops-card rule, so this margin is
+   phone-only, where the window itself scrolls. */
+@media (max-width:920px){
+.loop-edit{scroll-margin-top:calc(var(--mode-h) + 10px)}
+body.docked .loop-edit{scroll-margin-top:calc(var(--mode-h) + var(--dock-h) + 12px)}
+}
 .loop-edit label{font-size:.82rem;font-weight:700;color:var(--ink2);display:block;margin-bottom:4px}
 .loop-edit .edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:560px){.loop-edit .edit-grid{grid-template-columns:1fr}}
@@ -565,6 +579,16 @@ footer{margin-top:26px;color:var(--ink2);font-size:.85rem;text-align:center}
 .mgmt-list-head .count{font-size:.78rem;font-weight:700;background:var(--chip);border-radius:999px;padding:.1em .7em;color:var(--ink2)}
 .mgmt-create{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .mgmt-create input{flex:1;min-width:180px}
+/* ループセット テンプレート (Loop mode's Loop sets tab): one button
+   per ready-made set name for the current field, split into groups
+   under small headings; tapping creates that (empty) set. A name
+   whose set already exists shows a ✓ state and tapping it only
+   reports the duplicate. */
+.pl-presets{margin:0 0 14px}
+.pl-presets-title{font-weight:900;margin:0 0 2px}
+.pl-presets-group{font-size:.82rem;font-weight:900;color:var(--ink2);margin:12px 0 0}
+.pl-presets-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pl-presets-btns .btn.added{background:var(--teal-soft);border-color:var(--teal);color:var(--teal);font-weight:900}
 .mgmt-queue{border:1.5px solid var(--teal);background:var(--teal-soft);border-radius:12px;padding:10px 12px;margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .loop-addlist{width:100%;border-top:1.5px dashed var(--line2);padding-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .loop-addlist input{flex:1;min-width:140px;width:auto}
@@ -635,9 +659,11 @@ footer{margin-top:26px;color:var(--ink2);font-size:.85rem;text-align:center}
 .mode-btn{flex:1 1 0;min-width:0;min-height:3rem;border:1.5px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:10px;font-weight:900;font-size:1rem;display:inline-flex;align-items:center;justify-content:center;gap:.4em;padding:.45rem .3rem}
 .mode-btn:hover{border-color:var(--accent)}
 .mode-btn[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-/* In Settings mode the Settings button shows the ⚙ icon alone —
-   the 設定 word is already where the reader is. */
-body.mode-settings .mode-btn[data-mode="settings"] .mode-btn-label{display:none}
+/* The Settings button always shows the ⚙ icon alone, in every
+   mode — never "⚙ 設定". The 設定 word stays in the DOM (and in
+   the button's aria-label) for translation and screen readers;
+   only its visible label is hidden. */
+.mode-btn[data-mode="settings"] .mode-btn-label{display:none}
 .mode-desc{margin:0 0 14px;font-size:.85rem;color:var(--ink2);padding:0 4px}
 .mode-desc.is-hidden{display:none}
 .mode-desc a.mode-desc-link{color:var(--accent);font-weight:900;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px;cursor:pointer;padding:.1em .15em;margin:-.1em -.15em;border-radius:6px}
@@ -790,6 +816,8 @@ body.docked .dock-nav-btn{padding:.06rem .28rem}
 .edge-row.active{border-color:var(--accent);background:color-mix(in srgb,hsl(var(--loop-h,28) 75% 52%) 18%,var(--panel))}
 .edge-btns{flex:none;display:flex;flex-direction:column;gap:5px;justify-content:center}
 .ep-range-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.edge-row .loop-set-tag,.edge-row .loop-set-none{font-size:.66rem;padding:.05em .5em}
+.edge-row .loop-set-tag{max-width:9em}
 .ep-note{font-size:.78rem;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;display:block;max-width:100%}
 .edge-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .edge-play{background:transparent;border:none;text-align:left;display:flex;flex-direction:column;gap:1px;padding:2px 4px;cursor:pointer;color:var(--ink);font-family:inherit;width:100%}
@@ -849,6 +877,9 @@ body.edge-left .set-panel{left:auto;right:0;border:1.5px solid var(--line2);bord
 .sp-create-form[hidden]{display:none}
 .sp-create-form input{font-size:.85rem;padding:.45rem .55rem}
 .sp-create-form .btn{width:100%}
+.set-panel-foot{border-top:1.5px dashed var(--line);padding:6px 8px 8px}
+.sp-create-always{width:100%}
+.sp-create-always[hidden]{display:none}
 /* Left-edge placement (設定17「サイドパネルの表示位置」, the default):
    everything mirrors — the panel anchors to the left edge, the handle
    and peeking tabs hug that edge, the sheet opens to the right of the
@@ -1280,6 +1311,13 @@ header.intro{margin-bottom:6px}
 <button class="btn small" id="setPanelClose" type="button" aria-label="ループセットパネルを閉じる">✕ 閉じる</button>
 </div>
 <div class="set-panel-list" id="setPanelList"></div>
+<div class="set-panel-foot">
+<button class="btn small sp-create-always" id="setPanelNewBtn" type="button">＋ ループセットを作成</button>
+<div class="sp-create-form" id="setPanelNewForm" hidden>
+<input type="text" id="setPanelNewName" placeholder="新しいループセット名（例：苦手なソロ集）" aria-label="新しいループセットの名前">
+<button class="btn small primary" id="setPanelNewGo" type="button">作る</button>
+</div>
+</div>
 </div>
 
 <nav class="mobile-bar" id="mobileBar" aria-label="プレイヤー操作バー">
@@ -1476,6 +1514,13 @@ var PAIRS = [
 ["ループセットはまだありません。", "No loop sets yet."],
 ["「ループ」モードの「ループセット」タブで作れます。", "Create one in the Loop mode's Loop sets tab."],
 ["ループセットを作成する", "Create a loop set"],
+["ループセット テンプレート", "Loop set templates"],
+["技術で分ける", "By technique"],
+["曲の場所で分ける", "By place in the song"],
+["進み具合で分ける", "By progress"],
+["楽しみで分ける", "For fun"],
+["タップすると、その名前の空のループセットが作られます。", "Tap a name to create an empty loop set with that name."],
+["」はすでにあります", "' already exists"],
 ["セットリストはまだありません。上の入力で名前を付けて作ると、曲を集めて順番を決められます（例：ライブ用セット、練習用）。曲の追加は「中身を編集」からできます。", "No setlists yet. Name one above to create it, then gather songs and set their order (e.g. Live set, Practice). Add songs from 'Edit contents'."],
 ["ループとループセットを編集します", "Edit loops and loop sets"],
 ["曲とセットリストを編集します", "Edit songs and setlists"],
@@ -2075,7 +2120,7 @@ return out;
    bodies, fetched comment text…) is data, not UI wording: it is
    never translated. The long how-to paragraphs likewise keep their
    Japanese detail text; their headings and lead-ins translate. */
-var I18N_SKIP_SEL = ".note, .edit-note, .loop-item .name, .mg-title, .song .st, #nowTitle, #nowArtist, .compact-title, .compact-band, .yt-result-title, .yt-result-sub, .ytc-text, .ytc-author, .tl-sec-name, #audioFileName, .comment .body, .comment .who, .ep-name, .ep-note, #edgeSong, .sl-name, .sl-adj-title, #setPanelLoop";
+var I18N_SKIP_SEL = ".note, .edit-note, .loop-item .name, .mg-title, .song .st, #nowTitle, #nowArtist, .compact-title, .compact-band, .yt-result-title, .yt-result-sub, .ytc-text, .ytc-author, .tl-sec-name, #audioFileName, .comment .body, .comment .who, .ep-name, .ep-note, #edgeSong, .sl-name, .sl-adj-title, #setPanelLoop, .pl-preset-btn";
 function i18nSkipEl(el){
 if (!el || el.nodeType !== 1) return false;
 if (el.closest && el.closest("script, style")) return true;
@@ -4077,7 +4122,10 @@ resetTimelineToFull();
 toast("ループ OFF（曲はそのまま再生します）");
 }
 /* Pressing a saved loop (its row, its timeline block, or ▶ 有効化) plays from that section,
-   and the timeline zooms to fit that loop's range. */
+   and the timeline zooms to fit that loop's range. Playback starting
+   also opens that loop's edit form in place in the saved-loop list
+   and scrolls it into view (see the end of this function), whichever
+   control started the loop. */
 function activateSection(sec){
 if (!sec || !currentSong) return;
 /* Selecting a loop re-opens the loop-set panel for it, even when
@@ -4091,19 +4139,66 @@ if (sec.speed != null && !isNaN(sec.speed)) setSpeed(clampSpeed(sec.speed));
 updateAB(); seekTo(sec.a); play();
 zoomToFitLoop();
 toast("「" + sec.name + "」を再生中：" + fmtH(sec.a) + " – " + fmtH(sec.b) + (sec.speed != null? "（" + Number(sec.speed).toFixed(2) + "×）": ""));
+/* The loop is playing: bring up its edit form in the saved-loop
+   list and scroll to it, so the loop can be adjusted right away.
+   Playback above starts immediately; the editor only follows.
+   When the same loop's form is already open, keep its draft and
+   just scroll to it. Outside Practice mode the list is hidden
+   (management cross-song play), so there is nothing to open. */
+if (typeof uiMode === "undefined" || uiMode === "practice"){
+if (editingLoopId === sec.id) setTimeout(scrollLoopEditorIntoView, 60);
+else openLoopEditor(sec);
 }
-/* Open a saved loop's edit form in place. Used by the 編集 button and by
-   long-pressing the loop's row. */
+}
+/* Height of the bars pinned above the page content: the sticky
+   mode bar (--mode-h, kept in sync with the bar's measured height)
+   plus, while the mini player is docked, the dock bar under it
+   (--dock-h — the dock that holds the shrunken video: 160×90px
+   inside a 106px bar at phone widths, 192px wide on desktop). */
+function stickyTopOffset(){
+var cs = getComputedStyle(document.documentElement);
+var off = parseInt(cs.getPropertyValue("--mode-h"), 10) || 0;
+if (document.body.classList.contains("docked")) off += parseInt(cs.getPropertyValue("--dock-h"), 10) || 0;
+return off;
+}
+/* Scroll the open loop edit form into view, leaving room above it
+   for the pinned bars (mode bar + docked mini player) so the form
+   never lands hidden underneath them. The first pass is a plain
+   scrollIntoView — on desktop that also drives the loop list's own
+   sticky scrolling card, which the body.docked CSS already parks
+   below the dock. The settle passes then re-check: scrolling down
+   to the list engages the dock mid-scroll, so when the scroll began
+   undocked (e.g. playing a loop from the side panel at the top of
+   the page) the form can still end up under the freshly docked
+   bar; if so, the window is nudged by the overlap. The nudge is
+   skipped on desktop, where the card — not the window — is the
+   scroller that positions the form. */
+function scrollLoopEditorIntoView(){
+var ed = document.querySelector("#loopList .loop-edit");
+if (!ed || !ed.getClientRects().length) return;
+if (ed.scrollIntoView) ed.scrollIntoView({ behavior:"smooth", block:"start"});
+function settle(){
+var ed2 = document.querySelector("#loopList .loop-edit");
+if (!ed2 || !ed2.getClientRects().length) return;
+var card = document.querySelector(".loops-card");
+if (card && getComputedStyle(card).overflowY === "auto") return;
+var need = stickyTopOffset() + 10;
+var r = ed2.getBoundingClientRect();
+if (r.top < need) window.scrollBy({ top: r.top - need, behavior: "smooth" });
+}
+setTimeout(settle, 520);
+setTimeout(settle, 1200);
+}
+/* Open a saved loop's edit form in place and scroll it into view.
+   Used by the 編集 button, by long-pressing the loop's row, and
+   whenever a loop starts playing (activateSection). */
 function openLoopEditor(sec){
 if (!sec) return;
 editingLoopId = sec.id; loopEditDraft = null;
 renderSections();
-setTimeout(function(){
-var ed = document.querySelector("#loopList .loop-edit");
-if (ed && ed.scrollIntoView) ed.scrollIntoView({ behavior:"smooth", block:"nearest"});
 /* No auto-focus here: opening the editor must not pop the keyboard up.
    Fields only take focus when the user taps them directly. */
-}, 60);
+setTimeout(scrollLoopEditorIntoView, 60);
 }
 function visibleSections(){
 if (!currentSong) return [];
@@ -4135,6 +4230,20 @@ return Math.round((seed * 137.508) % 360);
 }
 function loopColor(sec){
 return "hsl(" + loopHue(sec) + ",65%,46%)";
+}
+/* The names of the loop sets a saved loop of the current song
+   belongs to, and the chips HTML for them: one chip per set, or a
+   single 未設定 chip when the loop is in no set. Shared by the
+   saved-loop list rows and the side panel rows, so both show the
+   sets in the same shape, right after the rate tag. */
+function loopSetNamesOf(sec){
+if (!currentSong || !sec) return [];
+return practiceLists.filter(function(l){ return l.items.some(function(it){ return it.songId === currentSong.id && it.loopId === sec.id; }); }).map(function(l){ return l.name; });
+}
+function loopSetTagsHtml(sec){
+var names = loopSetNamesOf(sec);
+if (!names.length) return '<span class="loop-set-tags" aria-label="ループセット"><span class="loop-set-none">未設定</span></span>';
+return '<span class="loop-set-tags" aria-label="ループセット">' + names.map(function(nm){ return '<span class="loop-set-tag">' + esc(nm) + '</span>'; }).join("") + '</span>';
 }
 function renderSections(){
 var list = $("loopList"); if (!list) return;
@@ -4179,31 +4288,33 @@ var item = document.createElement("div");
 item.className = "loop-item" + (isActiveSection(sec)? " active": "");
 item.style.setProperty("--loop-h", loopHue(sec));
 var speedBadge = (sec.speed != null && !isNaN(sec.speed))? '<span class="loop-speed-badge mono" style="' + speedTagStyle(Number(sec.speed)) + '">' + Number(sec.speed).toFixed(2) + '×</span>': "";
+var loopSetHtml = loopSetTagsHtml(sec);
 var isEditing = (editingLoopId === sec.id);
 var isLooping = isLoopingSection(sec);
 /* Text flow mirrors the side panel: dot + name, then rate tag +
-   time range, then the note shown in full. The buttons stack
-   vertically at the right end, like the panel's button column. */
+   loop set, then time range, then the note shown in full. The
+   buttons stack vertically at the right end, like the panel's
+   button column. */
 var mainHtml = '<div class="loop-main">' +
 '<div class="loop-name-line" title="押すとこの区間から再生します（長押しで編集）"><span class="loop-color-dot" aria-hidden="true"></span><span class="name">' + esc(sec.name || "") + '</span></div>' +
-'<div class="loop-range-line" title="押すとこの区間から再生します（長押しで編集）">' + speedBadge + '<span class="range mono">' + fmtH(sec.a) + " 〜 " + fmtH(sec.b) + '</span></div>' +
+'<div class="loop-range-line" title="押すとこの区間から再生します（長押しで編集）">' + speedBadge + loopSetHtml + '<span class="range mono">' + fmtH(sec.a) + " 〜 " + fmtH(sec.b) + '</span></div>' +
 (sec.note? '<div class="note">' + esc(sec.note) + "</div>": "") +
 '</div>' +
 '<div class="loop-actions"><button class="btn small act-activate' + (isLooping? " loop-off": "") + '" type="button" aria-pressed="' + (isLooping? "true": "false") + '" title="' + (isLooping? "押すとループだけを止めます（曲は止まりません）": "押すとこの区間のループが始まります") + '">' + (isLooping? "ループ OFF": "▶ 有効化") + '</button>' +
 '<button class="btn small act-edit" type="button">' + (isEditing? "閉じる": "編集") + '</button>' +
 '<button class="del" type="button" title="削除" aria-label="削除">✕</button></div>';
 item.innerHTML = mainHtml;
-/* Add-to-list buttons: one pick button per saved-loop list, plus
-   create-a-new-list-and-add. Used by the edit form's add-to-list
-   section (loops are added to lists from the edit form only). */
-var addListBtnsHtml = "";
+/* Add-to-list controls: create-a-new-list-and-add comes FIRST,
+   then one pick (toggle) button per saved-loop list. Used by the
+   edit form's add-to-list section (loops are added to lists from
+   the edit form only). */
+var addListBtnsHtml = '<input type="text" class="addlist-new-name" placeholder="新しいループセット名（例：苦手なソロ集）" aria-label="新しいループセットの名前"><button class="btn small primary addlist-create" type="button">作って追加</button>';
 if (practiceLists.length){
 addListBtnsHtml += practiceLists.map(function(l){
 var has = l.items.some(function(it){ return it.songId === currentSong.id && it.loopId === sec.id;});
 return '<button class="btn small addlist-pick' + (has? " in-set": "") + '" type="button" data-list="' + l.id + '" aria-pressed="' + (has? "true": "false") + '" title="' + (has? "押すとこのループセットから外します": "押すとこのループセットに追加します") + '">「' + esc(l.name) + '」' + (has? "から外す": "") + "</button>";
 }).join("");
 }
-addListBtnsHtml += '<input type="text" class="addlist-new-name" placeholder="新しいループセット名（例：苦手なソロ集）" aria-label="新しいループセットの名前"><button class="btn small primary addlist-create" type="button">作って追加</button>';
 if (isEditing){
 if (!loopEditDraft || loopEditDraft.id !== sec.id){
 loopEditDraft = { id: sec.id, name: sec.name, aStr: fmtH(sec.a), bStr: fmtH(sec.b), speedStr: ((sec.speed != null && !isNaN(sec.speed))? Number(sec.speed): speed).toFixed(2), note: sec.note || ""};
@@ -4509,7 +4620,9 @@ refreshSongBadges();
    a slim handle. Tapping the handle — or swiping it left — slides
    the panel out. Each row carries the loop's own colour (dot +
    tinted background, matching the loop list and timeline), its
-   rate tag in front of the time range, and its note; the ▶ / ■
+   rate tag in front of the time range, its loop sets right after
+   the rate tag (the same chips as the saved-loop list, 未設定
+   when the loop is in no set), and its note; the ▶ / ■
    toggle and the ✏️ edit button sit stacked vertically on the
    row's right edge. Each row plays its loop from the time-range
    area; tapping the loop's name swaps it for an inline input so
@@ -4610,7 +4723,7 @@ var secs = currentSong? visibleSections(): [];
    renderSections() also runs on every loop wrap (updateAB), and
    rebuilding the rows then would flicker the open panel and could
    swallow a tap that is already in progress. */
-var sig = (currentSong? currentSong.id + ":" + (currentSong.title || ""): "-") + "|" + secs.map(function(s){ return [s.id, s.a, s.b, s.name || "", (s.speed != null && !isNaN(s.speed))? Number(s.speed).toFixed(2): "", s.note || ""].join(","); }).join(";") + "|" + (loopA == null? "-": Math.round(loopA*100)) + "," + (loopB == null? "-": Math.round(loopB*100)) + "|" + (loopOn? "1": "0");
+var sig = (currentSong? currentSong.id + ":" + (currentSong.title || ""): "-") + "|" + secs.map(function(s){ return [s.id, s.a, s.b, s.name || "", (s.speed != null && !isNaN(s.speed))? Number(s.speed).toFixed(2): "", s.note || "", loopSetNamesOf(s).join("/")].join(","); }).join(";") + "|" + (loopA == null? "-": Math.round(loopA*100)) + "," + (loopB == null? "-": Math.round(loopB*100)) + "|" + (loopOn? "1": "0");
 if (sig === edgeSig && list.childNodes.length) return;
 edgeSig = sig;
 if (cnt) cnt.textContent = secs.length;
@@ -4656,12 +4769,13 @@ row.style.setProperty("--loop-h", loopHue(sec));
    keeps playing). */
 var isLooping = isLoopingSection(sec);
 var epSpeedBadge = (sec.speed != null && !isNaN(sec.speed))? '<span class="loop-speed-badge mono" style="' + speedTagStyle(Number(sec.speed)) + '">' + Number(sec.speed).toFixed(2) + '×</span>': "";
+var epSetHtml = loopSetTagsHtml(sec);
 row.innerHTML =
 '<div class="edge-main">' +
 '<span class="ep-top"><span class="loop-color-dot" aria-hidden="true"></span>' +
 '<button class="ep-name" type="button" title="タップで名前を変更" aria-label="「' + esc(sec.name || "") + '」の名前を変更">' + esc(sec.name || "") + '</button></span>' +
 '<button class="edge-play" type="button" aria-label="' + esc(sec.name || "") + 'を再生">' +
-'<span class="ep-range-line">' + epSpeedBadge + '<span class="ep-range mono">' + fmtH(sec.a) + " 〜 " + fmtH(sec.b) + '</span></span>' +
+'<span class="ep-range-line">' + epSpeedBadge + epSetHtml + '<span class="ep-range mono">' + fmtH(sec.a) + " 〜 " + fmtH(sec.b) + '</span></span>' +
 (sec.note? '<span class="ep-note" title="' + esc(sec.note) + '">' + esc(sec.note) + '</span>': "") +
 '</button>' +
 '</div>' +
@@ -4707,6 +4821,11 @@ list.appendChild(row);
    no loop set exists at all, the panel instead shows the
    no-sets guidance and a 「ループセットを作成する」 link whose
    inline create form adds the selected loop to the new set.
+   Below the list, the panel footer always shows a
+   「＋ ループセットを作成」 button (wired in initSetPanel) with
+   the same inline create form, so a new set can be made even
+   when sets already exist; it adds the selected loop when one
+   is selected, and otherwise just creates the empty set.
    The panel can be closed without touching playback or A–B: its
    own ✕ 閉じる button (the same as the side panel's), a loop stop
    button （ループ OFF / ■ / the player's loop-state button), another
@@ -4893,6 +5012,45 @@ setPanelVisibleKey = secKey;
 (function initSetPanel(){
 var closeBtn = $("setPanelClose");
 if (closeBtn) closeBtn.addEventListener("click", function(){ dismissSetPanel(); });
+/* The footer's always-visible 「＋ ループセットを作成」 button: it
+   lives outside #setPanelList, so renderSetPanel()'s innerHTML
+   rebuilds never wipe an opened form or a half-typed name. Its
+   inline form mirrors the empty-state create link: with a loop
+   selected, creating makes the set and puts the loop into it at
+   once (button reads 作って追加）; with no loop selected (the
+   「常に表示」 read-only listing) it just makes the empty set
+   (button reads 作る）. */
+var newBtn = $("setPanelNewBtn"), newForm = $("setPanelNewForm"), newName = $("setPanelNewName"), newGo = $("setPanelNewGo");
+function panelSelectedSec(){
+var s2 = null;
+if (currentSong) sectionsOf(currentSong.id).forEach(function(s){ if (!s2 && isActiveSection(s)) s2 = s; });
+return s2;
+}
+function closeNewSetForm(){
+if (newForm) newForm.hidden = true;
+if (newBtn) newBtn.hidden = false;
+if (newName) newName.value = "";
+}
+function doCreateNewSet(){
+var nm = newName.value.trim();
+if (!nm){ toast("ループセットの名前を入れてください"); newName.focus(); return; }
+var s2 = panelSelectedSec();
+var nl = { id: nextId(), name: nm, items: [] };
+practiceLists.push(nl);
+if (s2 && currentSong) addLoopToPracticeList(nl.id, currentSong.id, s2.id);
+else { saveLocal(); toast("ループセット「" + nm + "」を作りました"); }
+closeNewSetForm();
+setPanelSig = "";
+renderSections();
+}
+if (newBtn) newBtn.addEventListener("click", function(){
+if (newGo) newGo.textContent = panelSelectedSec()? "作って追加": "作る";
+if (newForm) newForm.hidden = false;
+newBtn.hidden = true;
+if (newName) newName.focus();
+});
+if (newGo) newGo.addEventListener("click", doCreateNewSet);
+if (newName) newName.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); doCreateNewSet(); } });
 /* Tapping anywhere outside the panel closes it too, like the side
    panel's scrim. pointerdown is used so the panel is already gone
    when the tapped control's own click runs: controls that select a
@@ -5628,6 +5786,24 @@ $("importText").value = "";
    buildLocalData / restoreLocal) and travel inside the export DATA
    block (see buildExportData / importFromData). */
 var practiceLists = []; // [{id, name, items:[{songId, loopId}]}]
+/* ループセット テンプレートの候補：分野（field）ごとに、グループ
+   （分け方）→ 名前 のリストを持つ。The Loop sets tab shows one
+   field's templates as buttons grouped under small headings;
+   tapping a name creates an empty loop set with that name (see
+   loopSetPresetsHtml and the pl-preset action). Only "music"
+   （ギター／楽器） exists for now and there is deliberately no field
+   switcher in the UI yet — adding another field later means adding
+   one entry here and pointing LOOP_SET_PRESET_FIELD at it (or at a
+   future setting). */
+var LOOP_SET_PRESETS = {
+music: [
+{ group: "技術で分ける", names: ["速弾き練習", "リフ練習", "チョーキング・ビブラート"] },
+{ group: "曲の場所で分ける", names: ["イントロ・歌の歌い出し", "ソロ", "ブレイク・間奏"] },
+{ group: "進み具合で分ける", names: ["苦手なところ", "仕上げ中", "毎日やる基礎練", "ライブ直前"] },
+{ group: "楽しみで分ける", names: ["お気に入りフレーズ", "先生に見せたい"] }
+]
+};
+var LOOP_SET_PRESET_FIELD = "music";
 var songLists = [];     // [{id, name, songIds:[]}]
 /* 初期に読み込まれるセットリスト (the setlist loaded first on open):
    chosen in the セットリスト tab and persisted by NAME (list ids are
@@ -5971,7 +6147,7 @@ var songOpts = '<option value="">すべての曲</option>' + loopSongs.map(funct
 body.innerHTML = '<div class="loop-filter-row"><label for="mgmtLoopSongFilter">曲で絞り込む</label><select id="mgmtLoopSongFilter" aria-label="曲で絞り込む">' + songOpts + "</select></div>" +
 '<div id="mgmtRows"></div>';
 } else if (mgmtTab === "practice"){
-body.innerHTML = '<div class="mgmt-create"><input id="newPracticeName" type="text" placeholder="新しいループセットの名前（例：苦手なソロ集）" aria-label="新しいループセットの名前"><button class="btn primary" type="button" data-act="pl-create">ループセットを作る</button></div><div id="mgmtRows"></div>';
+body.innerHTML = '<div class="mgmt-create"><input id="newPracticeName" type="text" placeholder="新しいループセットの名前（例：苦手なソロ集）" aria-label="新しいループセットの名前"><button class="btn primary" type="button" data-act="pl-create">ループセットを作る</button></div>' + loopSetPresetsHtml() + '<div id="mgmtRows"></div>';
 } else if (mgmtTab === "setlists"){
 var islNow = getInitialSetlist();
 var islOpts = '<option value="">自動（「曲リスト」／最初のセットリスト）</option>' + songLists.map(function(l){
@@ -6032,6 +6208,28 @@ return '<div class="mgmt-row"><span class="loop-color-dot" style="background:hsl
 '<button class="btn small" type="button" data-act="loop-edit" data-song="' + song.id + '" data-loop="' + sec.id + '">編集</button>' +
 '<button class="btn small danger" type="button" data-act="loop-del" data-song="' + song.id + '" data-loop="' + sec.id + '">削除</button></div></div>';
 }).join("");
+}
+/* ループセット テンプレート： the current field's ready-made names
+   (LOOP_SET_PRESETS, grouped by field for future expansion) as
+   buttons under the Loop sets tab's create form, split into the
+   field's groups with a small heading per group. Only the names the
+   user taps are created — nothing is added in bulk. A name whose set
+   already exists is marked ✓; tapping it creates nothing and the
+   pl-preset action just toasts that it already exists. The name
+   travels in data-name (the label is data, never translated — see
+   I18N_SKIP_SEL), so the created set always gets the listed name. */
+function loopSetPresetsHtml(){
+var groups = LOOP_SET_PRESETS[LOOP_SET_PRESET_FIELD] || [];
+if (!groups.length) return "";
+var body = groups.map(function(g){
+var btns = g.names.map(function(nm){
+var exists = practiceLists.some(function(l){ return l.name === nm; });
+return '<button class="btn small pl-preset-btn' + (exists? " added": "") + '" type="button" data-act="pl-preset" data-name="' + esc(nm) + '" aria-pressed="' + (exists? "true": "false") + '">' + esc(nm) + (exists? " ✓": "") + "</button>";
+}).join("");
+return '<div class="pl-presets-group">' + esc(g.group) + '</div><div class="pl-presets-btns">' + btns + "</div>";
+}).join("");
+return '<div class="pl-presets"><div class="pl-presets-title">ループセット テンプレート</div>' +
+'<p class="hint" style="margin:0">タップすると、その名前の空のループセットが作られます。</p>' + body + "</div>";
 }
 function mgmtPracticeHtml(){
 var html = "";
@@ -6364,6 +6562,17 @@ var nl = { id: nextId(), name: nm, items: [] };
 practiceLists.push(nl); expandedPracticeId = nl.id;
 saveLocal(); renderMgmt();
 toast("ループセット「" + nm + "」を作りました");
+}
+else if (act === "pl-preset"){
+var pname = btn.getAttribute("data-name") || "";
+if (!pname) return;
+/* Same duplicate-skip idea as imports: a set with this name already
+   exists, so create nothing and just say so. */
+if (practiceLists.some(function(l){ return l.name === pname; })){ toast("ループセット「" + pname + "」はすでにあります"); return; }
+var pset = { id: nextId(), name: pname, items: [] };
+practiceLists.push(pset); expandedPracticeId = pset.id;
+saveLocal(); renderMgmt();
+toast("ループセット「" + pname + "」を作りました");
 }
 else if (act === "pl-toggle"){ expandedPracticeId = (expandedPracticeId === listId)? null: listId; renderMgmtRows(); }
 else if (act === "pl-del"){
