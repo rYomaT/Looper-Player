@@ -145,7 +145,7 @@ input[type="range"]{flex:1;padding:0;border:none;background:transparent;accent-c
    the first line, rate tag + time range on the second, then the note
    in full (the panel truncates its note to one line; here it is
    shown completely). The action buttons stack vertically at the
-   row's right end, like the panel's ▶ / ✏️ column. */
+   row's right end, like the panel's ▶ / ✕ column. */
 .loop-name-line{display:flex;align-items:center;gap:7px;min-width:0;cursor:pointer}
 .loop-name-line:hover .name{color:var(--accent)}
 .loop-range-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;cursor:pointer}
@@ -786,9 +786,10 @@ body.docked .dock-nav-btn{padding:.06rem .28rem}
    saved loops peek a little from the right edge of the screen — one
    small coloured tab per loop, in that loop's own colour, next to a
    slim 🔁 handle. Tapping the handle (or swiping it left) slides the
-   panel out with the loop list; each row plays the loop, and its
-   ✏️ 編集 button is a shortcut that opens that loop's edit form in
-   place in the loop list. Hidden in manage mode, where the
+   panel out with the loop list; each row plays the loop (playing a
+   loop opens its edit form in place in the loop list), and its
+   ✕ button deletes that loop with the same confirmation handling
+   as the saved-loop list. Hidden in manage mode, where the
    management screen already lists every loop. */
 .edge-scrim{position:fixed;inset:0;z-index:57;background:rgba(20,15,8,.32);opacity:0;pointer-events:none;transition:opacity .25s ease}
 .edge-scrim.show{opacity:1;pointer-events:auto}
@@ -829,8 +830,9 @@ body.docked .dock-nav-btn{padding:.06rem .28rem}
 .ep-rename .btn{flex:none;padding:.25rem .55rem}
 .ep-top{display:flex;align-items:center;gap:6px;min-width:0}
 .ep-range{font-size:.8rem;color:var(--ink2)}
-.edge-edit{flex:none;width:2.5rem;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:9px;font-weight:900;font-size:1rem;line-height:1;padding:0;min-height:2.1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-family:inherit}
-.edge-edit:hover{background:var(--accent);color:var(--accent-ink)}
+.edge-del{flex:none;width:2.5rem;border:1.5px solid var(--danger);background:var(--danger-soft);color:var(--danger);border-radius:9px;font-weight:900;font-size:1rem;line-height:1;padding:0;min-height:2.1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-family:inherit}
+.edge-del:hover{background:var(--danger);color:#fff}
+@media (prefers-color-scheme: dark){.edge-del:hover{color:#2b100c}}
 .edge-toggle{flex:none;width:2.5rem;min-height:2.1rem;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:9px;font-weight:900;font-size:1rem;line-height:1;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-family:inherit}
 .edge-toggle:hover{background:var(--accent);color:var(--accent-ink)}
 .edge-toggle.stop{background:var(--danger);border-color:var(--danger);color:#fff;font-size:.82rem}
@@ -951,7 +953,7 @@ header.intro{margin-bottom:6px}
 <li><strong>クイックキャプチャ（かんたんループ作成）：</strong>プレイヤーの操作ボタン列やループリスト上部の「クイックキャプチャ」の「10秒間」を押すと、押した瞬間を開始時間に、10秒あとを終了時間にしたループが、「今までの10秒間」を押すと、押した瞬間の10秒前を開始時間に、押した瞬間を終了時間にしたループがそのまま保存され、すぐ再生が始まります。ループは今の再生倍率で保存されます。キャプチャの秒数は固定ではなく、管理画面の「設定」タブで5秒／10秒／15秒／20秒のプリセットか、任意の秒数の入力（1〜120秒）で変更できます（設定は保存され、次回も使えます）。旗で細かく決める前に、まず大まかに繰り返したいときにおすすめです。ループ作成は「🎤 キャプチャ」ボタン1つにまとまっています：短くタップすると開始→終了・保存のトグルになり、長押しすると押している間だけがループ区間になって、離した瞬間に今の再生倍率で保存し、すぐ再生します（長押しの判定時間＝初期0.3秒＝より短い押下はホールドではなくタップとして扱われます）。曲の切り替えは「曲」モードのセットリストから行います（プレイヤー上部のセットリスト情報に、前／次の曲名が「曲名 / バンド名」で表示されます）。ループの状態ボタンは操作ボタン列の最後にあります。再生速度は、操作ボタン列の下・全体表示（タイムライン）の上にコンパクトに表示され、プリセットのボタン（初期は0.50×／0.75×／1.00×）か、フェーダー（25%〜200%、つまり0.25〜2.00×）でその場で変えられます。右側カードの再生速度欄にも同じボタンとフェーダーがあります。⏪／⏩のジャンプ秒数（初期10秒）、表示する倍率ボタン、長押しの最小時間などは、管理画面の「設定」タブで変更できます（設定は保存され、次回も使えます）。</li>
 <li><strong>ループ練習：</strong>「🎤 キャプチャ」ボタンをタップすると、その位置から再生が始まり、それまで設定されていた現在のループは解除されます（終了は外れ、新しい開始位置だけが残ります）。続けて同じボタンをもう一度タップすると、その区間を繰り返し、そのままループとして保存されます（別途「保存」を押す必要はありません）。作成されるループには「ループ1」「ループ2」のような名前が自動で付きます。名前は後から「編集」で変更できます。終了を押し直すと、保存済みの同じ区間の終了位置が新しい位置に更新されます。開始・終了位置は、時間の表示を押すと出てくる「&lt;&lt;&lt; &lt;&lt; &lt; &gt; &gt;&gt; &gt;&gt;&gt;」ボタンで直せて（刻みは初期1秒／0.1秒／0.01秒、管理画面の「設定」で変更できます）、開始位置を変えると新しい開始位置から、終了位置を変えると終了の少し前（初期3秒前、「設定」で変更できます）から即プレビューします。決めた区間は何個でも保存できます。ノートは最初は付けず、保存したあとに「編集」から付けられます。保存したループは、行を押しても、「▶ 有効化」を押しても、その区間に切り替えて先頭から再生が始まります。行を長押しすると、そのループの編集フォームがその場で開きます。ループが始まると、そのカードのボタンは「ループ OFF」に変わります。「ループ OFF」を押すと、曲は止めずにループだけを止めます（A–Bは残るので、もう一度「▶ 有効化」を押すと同じループを再開できます）。保存したループは曲ごとに分かれています。</li>
 <li><strong>保存したループの編集：</strong>各ループの「編集」を押すか、行を長押しすると、その場で開始・終了時間と再生倍率（速度）を変更でき、ノートもここで付けたり直したりできます。時間は、初期設定ではキーボードで直接入力できません（キーボードが毎回開かないようにするためです）。時間の欄を押してもキーボードは開かず、「&lt;&lt;&lt; &lt;&lt; &lt; &gt; &gt;&gt; &gt;&gt;&gt;」の矢印ボタンと「今」ボタンで合わせます。「1:23.50」のような表記や秒数（例：83.5）で直接入力したいときは、管理画面の「設定」タブの「7. 時間を数字で直接打つ」をオンにしてください。倍率は大きなプリセットボタン（管理画面の「設定」で選んだ倍率）とフェーダーだけで変えられます。開始・終了時間や倍率を変えると、変更直後にプレイヤーへ反映され、その区間が新しい設定で再生されます（終了時間を変えたときは、終了の少し前＝初期3秒前＝から再生して確認できます）。「保存」で確定します。保存時に設定されていた速度も一緒に記録され、有効化するとその速度で再生されます。再生速度のボタンも同じ倍率の並びで、フェーダーでは0.25〜2.00×の範囲で自由に変えられます。保存したループのリストでは、サイドパネルと同じ並びで、1行目に色ドットとループ名、2行目に倍率タグと「開始時間 〜 終了時間」が表示され、ノートは省略されずに全文が表示されます。ボタン類（有効化／ループ OFF・編集・削除）は右端に縦に並びます。倍率は色付きの丸いタグで表示されます（遅い倍率ほど青く、速い倍率ほど赤くなります）。各ループには、色が重ならないよう自動で割り振った色が少しだけ付き、その色は全体表示（タイムライン）の同じループの色とそろっています。</li>
-<li><strong>サイドパネル：</strong>画面の端に、今の曲の保存ループが色付きのタブで少しだけ顔を出しています（サイドパネル風）。初期は左端で、管理画面の「設定」タブの「9. 保存ループのパネルを出す側」で右端にも変えられます。端の「🔁」ハンドルをタップするか、画面の中央へスワイプするとパネルが開きます。各ループの▶ボタンで再生でき、ループ再生中のループには赤い■ボタンが出て、押すとループだけが止まります（曲は止まりません）。ループ名をタップすると、その場で名前を変更できます（✓かEnterで保存、✕かEscでやめます）。各ループの「✏️ 編集」はショートカットで、押すとそのループの編集フォームがループリストの中でその場で開きます。パネルは「練習」以外では表示されません。</li>
+<li><strong>サイドパネル：</strong>画面の端に、今の曲の保存ループが色付きのタブで少しだけ顔を出しています（サイドパネル風）。初期は左端で、管理画面の「設定」タブの「9. 保存ループのパネルを出す側」で右端にも変えられます。端の「🔁」ハンドルをタップするか、画面の中央へスワイプするとパネルが開きます。各ループの▶ボタンで再生でき、ループ再生中のループには赤い■ボタンが出て、押すとループだけが止まります（曲は止まりません）。ループ名をタップすると、その場で名前を変更できます（✓かEnterで保存、✕かEscでやめます）。ループを選んで再生すると、そのループの編集フォームがループリストの中でその場で開きます。各ループの「✕」を押すと、そのループを削除します（削除の確認がオンのときは確認が出ます）。パネルは「練習」以外では表示されません。</li>
 <li><strong>タイムライン：</strong>プレイヤー下の色分けバーが全体表示です。保存したループが色付きで並び、幅のある区間には名前も出ます。色付きの区間をタップすると、そのループがそのまま先頭から再生されます。現在のループの開始・終了位置には A／B の旗印が付きます。＋／−でズームでき、ズームに合わせて下の目盛り（30秒・10秒・1秒・0.1秒…）が切り替わります。バーをタップするとその位置へ移動し、ドラッグでも再生位置を動かせます。ページを下にスクロールすると、モード表示が画面の一番上に固定されたまま、その下に動画とタイムラインが小さく固定表示されます。小さいプレイヤーでは現在時刻が大きく表示されるので、ループを作ったり編集したりする途中でも、再生位置と時間が見えたまま作業できます。現在時刻の隣には、セットリスト内の位置（例：20 / 33曲中）と前後の曲へ移動する「◀」「▶」ボタンも同じ行に表示され、ドックからそのまま前後の曲へ移動できます。ループを選ぶ（有効化する）と、タイムラインはそのループの区間に合わせて自動でズームします（ループを解除すると全体表示に戻ります）。ループを選ぶ（有効化・編集）と、そのループの表示は、ほかのループと重なっていても一番手前に出ます。</li>
 <li><strong>曲リスト：</strong>曲リストは練習画面には出ません。最初に読み込まれる曲（サンプル曲など）は、「曲」モードの「セットリスト」に「曲リスト」というセットリストとして入っています。曲の切り替えはそこで行います：セットリストの中の曲をクリックすると、その曲の再生が始まって練習画面に移ります。プレイヤー上部のセットリスト情報には、いまの曲の前／次の曲名が「曲名 / バンド名」で表示されます。保存ループがある曲には、曲名の横に🔁アイコンと件数が出ます（保存ループが0件の曲には、アイコンも件数も出ません）。</li>
 <li><strong>初期に読み込まれるセットリスト：</strong>「曲」モードの「セットリスト」タブ下部で、ページを開いたときに読み込まれるセットリストを選べます（初期は自動＝「曲リスト」／最初のセットリスト）。選んだセットリストは先頭に「初期」の印付きで表示され、開くときは常にその先頭の曲から読み込まれます。プレイヤー上部のセットリスト情報に表示される前／次の曲も、そのセットリストの順番になります。各セットリストの「初期に設定」ボタンでも切り替えられます。初期セットリスト自体は削除できません（削除したいときは、先に別のセットリストを初期に設定してください）。中の曲の追加・削除（外す）は今まで通りできます。名前は管理画面の「設定」タブ（16. 最初に開くリストの名前）で変更できます。</li>
@@ -959,7 +961,7 @@ header.intro{margin-bottom:6px}
 <li><strong>サンプル曲のシャッフル：</strong>サンプル曲（16バンド・32曲）は、開くたびにランダムな順番のプレイリストとして並びます。「曲」モードの「セットリスト」タブにある「🔀 シャッフル」を押すたびに並びが新しくシャッフルされ、プレイヤー上部のセットリスト情報に表示される前／次の曲も、その順番になります。元のバンド順（Pink Floyd → The Beatles → … → Green Day）に戻したいときは「バンド順に戻す」を押してください。シャッフルされるのはサンプル曲だけで、自分で追加した曲の並びや、保存したループには影響しません。</li>
 <li><strong>自動保存：</strong>保存したループ・追加した曲・コメント・再生速度は、ブラウザの保存領域（localStorage）に自動で保存され、ページを開き直すと復元されます。開いたときに読み込まれる曲は、初期セットリストの先頭の曲です。保存領域はサイトごとに別々なので、このページとGitHub Pages版の間では自動では引き継がれません。引っ越しやバックアップには書き出しファイル（looper-export.txt）を使ってください。ローカルMP3はファイル自体は保存できないので、曲名などの情報だけが残り、再生するにはファイルの再追加が必要です。</li>
 <li><strong>サンプルデータ：</strong>サンプル曲には「サンプル」の表記が付きます（曲リスト・管理画面の曲／全ループ／曲リスト／保存ループリスト内）。管理画面の「設定」タブ（14. お試しのサンプル曲）で、「読み込み時にサンプルデータのロードを次からやめる」にチェックすると、次に開いたときからサンプル曲は自動で読み込まれません。「サンプルデータを追加」ボタンを押すと、あらゆるサンプル（全32曲）をその場で読み込めます（すでにあるサンプルは重複しません）。サンプル曲に付けたループなどは、サンプルを再び追加すると戻ります。</li>
-<li><strong>YouTubeコメントの時間つき感想（試作）：</strong>右側の「保存ループ」カード下部の「💬 YouTubeコメントの時間つき感想（試作）」で「コメントを取り込む」を押すと、今開いているYouTube動画のコメントを公開API（Piped）経由で取得し、「1:23」のような時間が書かれた感想だけを、時間と内容のセットで表示します。時間をタップするとその位置から再生でき、「この時間でループを作る」を押すと、その時間からキャプチャ秒数分のループとして保存され、コメントの内容がそのループのノートに入ります（出典として、コメントの投稿者名もノートに残ります）。一覧の下には出典（YouTubeのコメント／Piped経由）と元の動画へのリンクが表示されます。コメントが取得できない場合や、時間の書かれたコメントが無い場合は、その旨が表示されるだけで、ループや再生など、ほかの機能は今まで通り使えます。取り込んだコメントは保存されず、その場だけの表示です。</li>
+<li><strong>YouTubeコメントの時間つき感想（試作）：</strong>右側の「保存ループ」カード下部の「💬 YouTubeコメントの時間つき感想（試作）」で「コメントを取り込む」を押すと、今開いているYouTube動画のコメントを公開API（Piped）経由で取得し、「1:23」のような時間が書かれた感想だけを、時間と内容のセットで表示します。時間をタップするとその位置から再生でき、「この時間でループを作る」を押すと、その時間からキャプチャ秒数分のループとして保存され、コメントの内容がそのループのノートに入ります（出典として、コメントの投稿者名もノートに残ります）。一覧の下には出典（YouTubeのコメント／取得元）と元の動画へのリンクが表示されます。コメントが取得できない場合や、時間の書かれたコメントが無い場合は、その旨が表示されるだけで、ループや再生など、ほかの機能は今まで通り使えます。取り込んだコメントは保存されず、その場だけの表示です。取得元は管理画面の「設定」タブ（21. YouTubeの時間つきコメントの取得元）で変えられます：公式API（YouTube Data API v3）を選んで自分のAPIキーを入れると公式APIから取り（キーが入っていないときはPipedになります）、「使用しない」を選ぶと、この欄自体が練習モードに出なくなります（初期はPiped）。</li>
 <li><strong>ホーム画面に追加：</strong>管理画面の「設定」タブ（17. ホーム画面に置く）から、このページをホーム画面に追加してアプリのように使えます。ブラウザ側の案内（「Keep your practice setlist one tap away / Install / Not now」）で「Not now」を選んだあとでも、ここからいつでも追加できます。ブラウザが自動のインストール画面を出せる場合はInstallボタンでそのまま追加でき、出せない場合（iPhoneのSafariなど）は、共有ボタン→「ホーム画面に追加」などの手順が表示されます。</li>
 <li><strong>管理画面：</strong>上部メニューは常時表示です。「ループ」ではループとループセット（タブで切り替え）、「曲」では曲とセットリスト（タブで切り替え）を編集できます。ループ管理では、保存したループを曲をまたいで一覧表示し、曲で絞り込んで再生・編集・削除ができます。ループを集めて「苦手なソロ集」「リフ練習」のような<strong>ループセット</strong>を作ると、その順番で各ループを指定回数ずつ続けて練習できます（各ループの編集画面の「ループセットに追加」から入れられます）。曲を集めた<strong>セットリスト</strong>や、曲の名前の編集も曲管理でできます。保存ループリストや全体のデータは書き出しファイルで友達と共有でき、相手は管理画面の「設定」タブ（書き出し・読み込み）から読み込むだけで同じリストが使えます。「設定」タブでは、再生速度の倍率ボタン／ジャンプする秒数／クイックキャプチャの秒数／長押しループの最小時間／微調整ボタンの刻み／終了時間のプレビュー位置／サンプル曲のシャッフル／保存ループの並び順／自動保存の9項目と、削除の確認、サンプルデータの読み込み設定、書き出し・読み込みを変更でき、ホーム画面への追加（アプリとして使う）もここからできます（初期値はいままで通りで、変更は保存されます）。この使い方・解説自体も、「設定」タブの中にあります。</li>
 <li><strong>言語：</strong>管理画面の「設定」タブ（18. 言葉）で「🇯🇵 日本語／🇺🇸 English」を選ぶと、画面表示の言語が切り替わります。初めて開くときは、ブラウザの言語設定に合わせて表示します。機能や保存データは変わりません。</li>
@@ -1209,12 +1211,12 @@ header.intro{margin-bottom:6px}
 <span class="fl">200%</span>
 </div>
 </div>
-<div class="ytc-box" aria-label="YouTubeコメントから時間つきの感想を取り込む（試作）">
+<div class="ytc-box" id="ytcBox" aria-label="YouTubeコメントから時間つきの感想を取り込む（試作）">
 <h4>💬 YouTubeコメントの時間つき感想（試作）</h4>
 <button class="btn small" id="ytcFetchBtn" type="button" style="margin-top:8px">コメントを取り込む</button>
 <div class="ytc-status" id="ytcStatus" role="status"></div>
 <div class="ytc-list" id="ytcList"></div>
-<p class="ytc-src" id="ytcSrc" style="display:none">出典：YouTubeのコメント（公開API「Piped」経由で取得）／ 元の動画：<a id="ytcSrcLink" href="#" target="_blank" rel="noopener">YouTubeで開く</a></p>
+<p class="ytc-src" id="ytcSrc" style="display:none"><span id="ytcSrcText">出典：YouTubeのコメント（公開API「Piped」経由で取得）</span>／ 元の動画：<a id="ytcSrcLink" href="#" target="_blank" rel="noopener">YouTubeで開く</a></p>
 </div>
 </aside>
 
@@ -1482,7 +1484,28 @@ var PAIRS = [
 ["① Driveで開いてMP3をダウンロード → ② 「曲の追加」の「ローカルMP3」で追加 → ③ そのまま再生できます。", "① Open it in Drive and download the MP3 → ② Add it via 'Local MP3' in Add Song → ③ Play it right away."],
 ["シームレス再生モード（つなぎ目なし）", "Seamless playback (no gap at the seam)"],
 ["今開いているYouTube動画のコメントから、「1:23」のような時間が書かれた感想を拾って表示します。時間をタップするとその位置から再生でき、「この時間でループを作る」を押すと、その時間からキャプチャ秒数分のループとして保存され、コメントがそのループのノートに入ります。", "Fetches comments on the YouTube video you have open and shows the ones that mention a time like '1:23'. Tap a time to play from there, or press 'Make a loop at this time' to save a loop of the capture length starting there, with the comment saved as the loop's note."],
-["出典：YouTubeのコメント（公開API「Piped」経由で取得）／ 元の動画：", "Source: YouTube comments (fetched via the public 'Piped' API) / Original video: "],
+["出典：YouTubeのコメント（公開API「Piped」経由で取得）", "Source: YouTube comments (fetched via the public 'Piped' API)"],
+["出典：YouTubeのコメント（公式API「YouTube Data API v3」経由で取得）", "Source: YouTube comments (fetched via the official YouTube Data API v3)"],
+["／ 元の動画：", " / Original video: "],
+["21. YouTubeの時間つきコメントの取得元", "21. Where timed YouTube comments come from"],
+["練習モードの「💬 YouTubeコメントの時間つき感想（試作）」で、コメントをどこから取るかです（初期は「Pipedを使う」）。", "Where the comments in Practice mode's '💬 Timed YouTube comments (prototype)' are fetched from (default: 'Use Piped')."],
+["公式API（YouTube Data API v3）を使う", "Use the official API (YouTube Data API v3)"],
+["Pipedを使う", "Use Piped"],
+["使用しない", "Don't use"],
+["「公式API」を選ぶと、下の欄に入れた自分のAPIキーで、Googleの公式APIからコメントを取ります。キーが入っていないときは、自動で「Pipedを使う」と同じ動きになります。「使用しない」を選ぶと、練習モードで時間つきコメントの欄そのものが出なくなります。", "With 'Use the official API', comments are fetched from Google's official API using your own API key, entered below. If no key is entered, it behaves just like 'Use Piped'. With 'Don't use', the timed-comments section itself no longer appears in Practice mode."],
+["APIキー（公式APIを使うときだけ）", "API key (only when using the official API)"],
+["YouTube Data APIのAPIキー", "YouTube Data API key"],
+["APIキーは、このブラウザの中（localStorage）だけに保存されます。GoogleのAPIへ送るとき以外、どこにも送られません。書き出しファイルにも入りません。", "The API key is stored only in this browser (localStorage). It is never sent anywhere except to Google's API, and it is not included in export files."],
+["公式APIキーの作り方：", "How to create an official API key: "],
+["Google Cloud Console（console.cloud.google.com）でプロジェクトを作る → 「APIとサービス」→「ライブラリ」で「YouTube Data API v3」を有効にする → 「認証情報」でAPIキーを作る → 作ったキーを上の欄に貼る。", "Open Google Cloud Console (console.cloud.google.com) and create a project → under 'APIs & Services' → 'Library', enable 'YouTube Data API v3' → under 'Credentials', create an API key → paste the key into the field above."],
+["無料枠は1日10,000ユニットで、コメントの取得は1回1ユニット、1回で最大100件まで取れます。時間つきのコメントだけを絞って取ることはできないので、取ってきたコメントの中から「1:23」のような時間の書かれたものだけを表示します。コメントが無効になっている動画では、コメントは取れません。", "The free quota is 10,000 units per day; fetching comments costs 1 unit per call and returns up to 100 comments at a time. There is no way to fetch only timestamped comments, so comments are fetched first and then only the ones with a time like '1:23' are shown. Videos with comments disabled return nothing."],
+["公式APIは安定して使えますが、キーを作る手続きが要ります。手続きが面倒なときや、まず試したいときは「Pipedを使う」（初期設定）のままで大丈夫です。時間つきコメントを使わない人は「使用しない」にすると、練習モードの画面がすっきりします。", "The official API is stable, but you have to create a key first. If that sounds like a hassle, or you just want to try it out, keeping 'Use Piped' (the default) is fine. If you don't use timed comments at all, choose 'Don't use' and the Practice screen stays simpler."],
+["Pipedで取得できない動画があったら、「公式API」に切り替えて、自分のAPIキーで取得します。", "If a video can't be fetched through Piped, switch to 'Use the official API' and fetch it with your own API key."],
+["YouTubeの時間つきコメントの取得元を「", "Timed YouTube comment source set to '"],
+["」にしました", "'"],
+["APIキーを保存しました（このブラウザの中だけに保存されます）", "API key saved (stored only in this browser)"],
+["APIキーを消しました（公式APIを選んでいても、キーが無いときはPipedで取得します）", "API key removed (with no key, comments are fetched via Piped even when the official API is selected)"],
+["コメントを取得できませんでした（APIキーが正しくないか、1日の無料枠を使い切った可能性があります。設定の「21. YouTubeの時間つきコメントの取得元」でキーを確認してください）。ループや再生など、ほかの機能は今まで通り使えます。", "Comments could not be fetched (the API key may be wrong, or the free daily quota may be used up — check the key in Settings, '21. Where timed YouTube comments come from'). Loops, playback and everything else still work as usual."],
 ["💬 YouTubeコメントの時間つき感想（試作）", "💬 Timed YouTube comments (prototype)"],
 ["YouTubeの曲を選ぶと、その動画のコメントを取り込めます。", "Pick a YouTube song to fetch that video's comments."],
 ["コメントを取得できませんでした（通信環境や公開APIの状態によるものです）。ループや再生など、ほかの機能は今まで通り使えます。", "Comments could not be fetched (this depends on your connection and the public API). Loops, playback and everything else still work as usual."],
@@ -2341,6 +2364,31 @@ var timeInputEnabled = false;   // direct time entry in the loop editor (default
 var edgeSide = "left";          // サイドパネルの表示位置: "left" | "right" (default LEFT; 管理画面「設定」17) — body.edge-left mirrors the panel CSS to the left edge
 var captureSide = "left";       // キャプチャボタンの表示位置: "left" | "right" (default LEFT; 管理画面「設定」18) — body.cap-right moves the 🎤 キャプチャ button to the right side of its row
 var setPanelShowMode = "unset"; // ループセットパネルの表示タイミング: "select"（ループを選択した際に表示）| "unset"（ループセットが設定されていないときに表示）| "always"（常に表示）— default "unset"; 管理画面「設定」20
+var ytcSource = "piped";        // YouTube時間つきコメントの取得元: "official"（公式API）| "piped"（Piped、default）| "off"（使用しない＝練習モードで欄を出さない）; 管理画面「設定」21
+/* The YouTube Data API key lives in its OWN localStorage entry —
+   never in the main state blob, never in export files, and it is
+   sent nowhere except to Google's API endpoint. The page ships
+   without any key embedded. */
+var YT_API_KEY_LS = "looper-friends-yt-api-key-v1";
+var ytApiKey = "";
+try { ytApiKey = localStorage.getItem(YT_API_KEY_LS) || ""; } catch(e){ ytApiKey = ""; }
+function saveYtApiKey(){
+try {
+if (ytApiKey) localStorage.setItem(YT_API_KEY_LS, ytApiKey);
+else localStorage.removeItem(YT_API_KEY_LS);
+} catch(e){}
+}
+/* Which provider actually fetches: 公式API counts only when a key
+   is present; without a key it falls back to Piped (the default). */
+function ytcEffectiveSource(){
+if (ytcSource === "off") return "off";
+if (ytcSource === "official" && ytApiKey) return "official";
+return "piped";
+}
+function applyYtcVisibility(){
+var box = document.getElementById("ytcBox");
+if (box) box.style.display = (ytcSource === "off")? "none": "";
+}
 var LOOP_SORTS = [
 { key: "start", label: "開始時間順" },
 { key: "created", label: "作った順" },
@@ -3366,11 +3414,14 @@ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); doAdd(); }
 });
 return row;
 }
-/* ---------- YouTube comment samples via Piped (prototype) ----------
-   Fetches the current video's comments from Piped's public
-   /comments/{videoId} endpoint (same public instances as the title
-   search, no API key) and keeps only comments that mention a timestamp
-   like 「1:23」. Each hit is shown as a sample with its time and text:
+/* ---------- YouTube comment samples (prototype) ----------
+   The fetch source is 設定21 (ytcSource): "piped" (default) uses
+   Piped's public /comments/{videoId} endpoint (same public instances
+   as the title search, no API key); "official" uses the user's own
+   YouTube Data API v3 key (commentThreads.list) when one is entered,
+   and falls back to Piped when it is not; "off" hides this whole
+   section in Practice mode. Either way, only comments that mention a
+   timestamp like 「1:23」 are kept. Each hit is shown as a sample with its time and text:
    tapping the time plays from there, and 「この時間でループを作る」
    saves a loop starting at that time (length = the quick-capture
    seconds) with the comment text as the loop's note. The source
@@ -3438,6 +3489,40 @@ return items;
 });
 return chain;
 }
+function parseOfficialComments(d){
+var out = [];
+((d && d.items) || []).forEach(function(it){
+var top = it && it.snippet && it.snippet.topLevelComment;
+var sn = top && top.snippet;
+if (!sn) return;
+var text = ytcStripHtml(sn.textDisplay || "");
+var times = ytcFindTimes(text);
+if (!times.length) return;
+out.push({ time: times[0], text: text, author: decodeEntities(sn.authorDisplayName || ""),
+likes: (typeof sn.likeCount === "number")? sn.likeCount: null });
+});
+return out;
+}
+/* Official YouTube Data API v3 (commentThreads.list, videoId given).
+   The API cannot filter by timestamp, so — exactly like the Piped
+   path — comments are fetched first and only the ones mentioning a
+   time are kept. The user's own key goes only to Google's endpoint.
+   One call costs 1 unit and returns up to 100 comments; one extra
+   page is fetched when the first screen has none with a time. */
+function fetchYtCommentsOfficial(vid){
+var url = "https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&order=relevance&maxResults=100&textFormat=plainText&videoId=" +
+encodeURIComponent(vid) + "&key=" + encodeURIComponent(ytApiKey);
+return fetchJsonTimeout(url, 12000).then(function(d){
+if (d && d.error) throw new Error("api error");
+var items = parseOfficialComments(d);
+if (!items.length && d && d.nextPageToken){
+return fetchJsonTimeout(url + "&pageToken=" + encodeURIComponent(d.nextPageToken), 12000)
+.then(function(d2){ return (d2 && !d2.error)? items.concat(parseOfficialComments(d2)): items; })
+.catch(function(){ return items; });
+}
+return items;
+});
+}
 function runYtComments(){
 var btn = $("ytcFetchBtn"), st = $("ytcStatus");
 if (!currentSong){ toast("先に曲を選んでください"); return; }
@@ -3447,13 +3532,16 @@ st.classList.add("err");
 st.textContent = "YouTubeの曲を選ぶと、その動画のコメントを取り込めます。";
 return;
 }
+var src = ytcEffectiveSource();
+if (src === "off") return;
 var seq = ++ytcSeq;
 btn.disabled = true;
 st.classList.remove("err");
 st.textContent = "コメントを取得中…";
 $("ytcList").innerHTML = "";
 $("ytcSrc").style.display = "none";
-fetchYtComments(vid).then(function(items){
+var fetching = (src === "official")? fetchYtCommentsOfficial(vid): fetchYtComments(vid);
+fetching.then(function(items){
 if (seq !== ytcSeq) return;
 btn.disabled = false;
 if (ytcCurrentVideoId() !== vid){ st.textContent = ""; return; }
@@ -3467,13 +3555,18 @@ if (items.length > 30) items = items.slice(0, 30);
 st.textContent = "時間つきのコメントが " + items.length + " 件見つかりました。時間をタップすると、その位置から再生します。";
 var list = $("ytcList");
 items.forEach(function(it){ list.appendChild(buildYtcRow(it)); });
+$("ytcSrcText").textContent = (src === "official")
+? "出典：YouTubeのコメント（公式API「YouTube Data API v3」経由で取得）"
+: "出典：YouTubeのコメント（公開API「Piped」経由で取得）";
 $("ytcSrcLink").href = "https://www.youtube.com/watch?v=" + vid;
 $("ytcSrc").style.display = "block";
 }).catch(function(){
 if (seq !== ytcSeq) return;
 btn.disabled = false;
 st.classList.add("err");
-st.textContent = "コメントを取得できませんでした（通信環境や公開APIの状態によるものです）。ループや再生など、ほかの機能は今まで通り使えます。";
+st.textContent = (src === "official")
+? "コメントを取得できませんでした（APIキーが正しくないか、1日の無料枠を使い切った可能性があります。設定の「21. YouTubeの時間つきコメントの取得元」でキーを確認してください）。ループや再生など、ほかの機能は今まで通り使えます。"
+: "コメントを取得できませんでした（通信環境や公開APIの状態によるものです）。ループや再生など、ほかの機能は今まで通り使えます。";
 });
 }
 function buildYtcRow(it){
@@ -4623,14 +4716,15 @@ refreshSongBadges();
    rate tag in front of the time range, its loop sets right after
    the rate tag (the same chips as the saved-loop list, 未設定
    when the loop is in no set), and its note; the ▶ / ■
-   toggle and the ✏️ edit button sit stacked vertically on the
+   toggle and the ✕ delete button sit stacked vertically on the
    row's right edge. Each row plays its loop from the time-range
-   area; tapping the loop's name swaps it for an inline input so
+   area (playing opens that loop's edit form in place in the loop
+   list); tapping the loop's name swaps it for an inline input so
    the name can be changed right there (✓ / Enter saves,
    ✕ / Esc cancels);
-   the row's ✏️ 編集 button is the edit shortcut: it closes the
-   panel and opens that loop's edit form in place in the loop list
-   (openLoopEditor). Each row also carries a ▶ / ■ toggle whose
+   the row's ✕ button deletes that loop, going through askConfirm
+   so the 削除の確認 setting (設定13) applies exactly as it does
+   for the saved-loop list's delete. Each row also carries a ▶ / ■ toggle whose
    icon follows the looper's state (▶ plays the section; while that
    section is looping it becomes a red ■ that stops only the loop,
    via stopLoopOnly — the same pair as the loop list's ▶ 有効化 /
@@ -4781,7 +4875,7 @@ row.innerHTML =
 '</div>' +
 '<div class="edge-btns">' +
 '<button class="edge-toggle' + (isLooping? " stop": "") + '" type="button" aria-pressed="' + (isLooping? "true": "false") + '" aria-label="' + (isLooping? "「" + esc(sec.name || "") + "」のループを止める": "「" + esc(sec.name || "") + "」を再生") + '" title="' + (isLooping? "押すとループだけを止めます（曲は止まりません）": "押すとこの区間のループが始まります") + '">' + (isLooping? "■": "▶") + '</button>' +
-'<button class="edge-edit" type="button" aria-label="' + esc(sec.name || "") + 'を編集">✏️</button>' +
+'<button class="edge-del" type="button" aria-label="' + esc(sec.name || "") + 'を削除" title="削除">✕</button>' +
 '</div>';
 row.querySelector(".edge-play").addEventListener("click", function(){ activateSection(sec); });
 row.querySelector(".edge-toggle").addEventListener("click", function(){
@@ -4797,9 +4891,17 @@ if (panelOther) dismissSetPanel();
 }
 });
 row.querySelector(".ep-name").addEventListener("click", function(){ startEdgeRename(sec, row); });
-row.querySelector(".edge-edit").addEventListener("click", function(){
-setEdgeOpen(false);
-openLoopEditor(sec);
+row.querySelector(".edge-del").addEventListener("click", function(){
+/* Same delete handling as the saved-loop list's ✕: askConfirm
+   honours the 削除の確認 setting (設定13) — dialog when on,
+   immediate delete when off — and the same cleanup runs. */
+askConfirm("このループを削除しますか？", function(){
+if (editingLoopId === sec.id){ editingLoopId = null; loopEditDraft = null; }
+if (flagSavedId === sec.id) flagSavedId = null;
+loopSections[currentSong.id] = sectionsOf(currentSong.id).filter(function(x){ return x.id !== sec.id; });
+cleanupListRefs();
+renderSections(); renderCompact(); toast("ループを削除しました");
+});
 });
 list.appendChild(row);
 });
@@ -6443,6 +6545,15 @@ html += '<div class="settings-box"><h3>20. ループセットパネルの表示<
 '<p class="hint" style="margin:0">練習モードで、ループを選んだときに画面の端に出る小さな「ループセット」パネルを、いつ出すかです（初期は「ループセットが設定されていないときに表示」）。「ループを選択した際に表示」は、ループを選ぶたびに出ます。「ループセットが設定されていないときに表示」は、選んだループがどのループセットにも入っていないときだけ出ます。「常に表示」は、ループを選んでいないときも含めて、練習モードではいつも出ます。どの場合も、パネル以外の場所を押すと閉じます。</p>' +
 chips("set-panel-show", [{ v: "select", label: "ループを選択した際に表示" }, { v: "unset", label: "ループセットが設定されていないときに表示" }, { v: "always", label: "常に表示" }], setPanelShowMode) +
 ex("作ったばかりのループをセットに入れ忘れることが多い人は、「ループセットが設定されていないときに表示」（初期設定）のままにすると、入っていないループを選んだときだけパネルが出て、その場で入れられます。セットへの入れ替えをよくする人は「ループを選択した際に表示」にすると、ループを選ぶたびにパネルが出て便利です。") + "</div>";
+html += '<div class="settings-box"><h3>21. YouTubeの時間つきコメントの取得元</h3>' +
+'<p class="hint" style="margin:0">練習モードの「💬 YouTubeコメントの時間つき感想（試作）」で、コメントをどこから取るかです（初期は「Pipedを使う」）。</p>' +
+chips("set-ytc-source", [{ v: "official", label: "公式API（YouTube Data API v3）を使う" }, { v: "piped", label: "Pipedを使う" }, { v: "off", label: "使用しない" }], ytcSource) +
+'<p class="hint" style="margin:10px 0 0">「公式API」を選ぶと、下の欄に入れた自分のAPIキーで、Googleの公式APIからコメントを取ります。キーが入っていないときは、自動で「Pipedを使う」と同じ動きになります。「使用しない」を選ぶと、練習モードで時間つきコメントの欄そのものが出なくなります。</p>' +
+'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><input type="password" id="setYtApiKeyInput" value="' + esc(ytApiKey) + '" placeholder="APIキー（公式APIを使うときだけ）" aria-label="YouTube Data APIのAPIキー" autocomplete="off" style="flex:1;min-width:200px;width:auto"></div>' +
+'<p class="hint" style="margin:8px 0 0">APIキーは、このブラウザの中（localStorage）だけに保存されます。GoogleのAPIへ送るとき以外、どこにも送られません。書き出しファイルにも入りません。</p>' +
+'<p class="hint" style="margin:10px 0 0"><strong>公式APIキーの作り方：</strong>Google Cloud Console（console.cloud.google.com）でプロジェクトを作る → 「APIとサービス」→「ライブラリ」で「YouTube Data API v3」を有効にする → 「認証情報」でAPIキーを作る → 作ったキーを上の欄に貼る。</p>' +
+'<p class="hint" style="margin:8px 0 0">無料枠は1日10,000ユニットで、コメントの取得は1回1ユニット、1回で最大100件まで取れます。時間つきのコメントだけを絞って取ることはできないので、取ってきたコメントの中から「1:23」のような時間の書かれたものだけを表示します。コメントが無効になっている動画では、コメントは取れません。</p>' +
+ex("公式APIは安定して使えますが、キーを作る手続きが要ります。手続きが面倒なときや、まず試したいときは「Pipedを使う」（初期設定）のままで大丈夫です。時間つきコメントを使わない人は「使用しない」にすると、練習モードの画面がすっきりします。Pipedで取得できない動画があったら、「公式API」に切り替えて、自分のAPIキーで取得します。") + "</div>";
 html += grp("大切なデータ", "保存のしかた、友達との分け合い方、サンプル曲を決めます");
 html += '<div class="settings-box"><h3>11. 自動で保存する</h3>' +
 '<p class="hint" style="margin:0">保存したループ・追加した曲・コメント・設定などを、このブラウザの中に自動で残すかです（初期はオン）。オンだと、次に開いたときに前回の続きから使えます。オフにすると、作業中の変更は自動では残りません（大事なものは、書き出しファイルでも残してください）。なお、この設定自体の変更は、オフのときでも保存されます。</p>' +
@@ -6837,6 +6948,14 @@ renderSections();
 toast("ループセットパネルの表示を「" + btn.textContent + "」にしました");
 renderMgmtRows();
 }
+else if (act === "set-ytc-source"){
+var ysv = btn.getAttribute("data-v");
+ytcSource = (ysv === "official" || ysv === "off")? ysv: "piped";
+saveSettingsNow();
+applyYtcVisibility();
+toast("YouTubeの時間つきコメントの取得元を「" + btn.textContent + "」にしました");
+renderMgmtRows();
+}
 else if (act === "sp-toggle"){
 var sv = parseFloat(btn.getAttribute("data-v"));
 var cur = SPEED_PRESETS.slice();
@@ -6922,6 +7041,14 @@ saveSettingsNow();
 renderMgmtRows();
 if (initialSetlistName) toast("初期に読み込まれるセットリストを「" + initialSetlistName + "」にしました（次に開いたときから、先頭の曲で読み込まれます）");
 else toast("初期に読み込まれるセットリストを自動（「曲リスト」／最初のセットリスト）にしました");
+}
+else if (e.target.id === "setYtApiKeyInput"){
+var newKey = e.target.value.trim();
+if (newKey !== ytApiKey){
+ytApiKey = newKey;
+saveYtApiKey();
+toast(ytApiKey? "APIキーを保存しました（このブラウザの中だけに保存されます）": "APIキーを消しました（公式APIを選んでいても、キーが無いときはPipedで取得します）");
+}
 }
 else if (e.target.id === "setCaptureSecInput"){ setCaptureSec(parseFloat(e.target.value), true); renderMgmtRows(); }
 else if (e.target.id === "setSampleSkipLoad"){
@@ -7168,6 +7295,7 @@ timeInputEnabled: timeInputEnabled,
 edgeSide: edgeSide,
 captureSide: captureSide,
 setPanelShowMode: setPanelShowMode,
+ytcSource: ytcSource,
 practiceLists: builtPractice,
 songLists: builtSongLists,
 initialListSeeded: initialListSeeded,
@@ -7271,6 +7399,7 @@ if (typeof data.timeInputEnabled === "boolean") timeInputEnabled = data.timeInpu
 if (data.edgeSide === "left" || data.edgeSide === "right") edgeSide = data.edgeSide;
 if (data.captureSide === "left" || data.captureSide === "right") captureSide = data.captureSide;
 if (["select", "unset", "always"].indexOf(data.setPanelShowMode) >= 0) setPanelShowMode = data.setPanelShowMode;
+if (["official", "piped", "off"].indexOf(data.ytcSource) >= 0) ytcSource = data.ytcSource;
 if (typeof data.sampleAutoLoad === "boolean") sampleAutoLoad = data.sampleAutoLoad;
 if (typeof data.initialListSeeded === "boolean") initialListSeeded = data.initialListSeeded;
 if (typeof data.initialSetlistName === "string") initialSetlistName = data.initialSetlistName;
@@ -7304,6 +7433,7 @@ saveLocal();
 
 /* ---------- Init ---------- */
 restoreLocal();
+applyYtcVisibility();
 /* Build the sample playlist in a random order on every open
    (unless the user turned the shuffle off in the settings tab) */
 if (sampleShuffleOnLoad) shuffleSampleSongs(false, true);
