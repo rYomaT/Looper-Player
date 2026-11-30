@@ -1531,6 +1531,72 @@ header.intro{margin-bottom:6px}
 "use strict";
 
 /* =====================================================================
+   Persistence boundary — the ONE place the app talks to storage.
+   ---------------------------------------------------------------------
+   Application code never touches a storage backend directly for the
+   main state. It goes through the `Persistence` adapter:
+
+     Persistence.load()      -> the parsed state object (the version 1
+                                shape built by buildLocalData), or null
+                                when nothing is stored or the stored
+                                value cannot be read / parsed.
+     Persistence.save(data)  -> writes the state object; returns true
+                                when the write succeeded, false when
+                                the backend refused it (full, blocked…).
+     Persistence.remove()    -> deletes the stored state; returns true
+                                on success. (Reserved: no feature calls
+                                it yet; it completes the interface so a
+                                future adapter needs no extra surface.)
+     Persistence.key         -> the storage key / record name in use.
+     Persistence.kind        -> which backend is active ("localStorage").
+
+   The ONLY active adapter is the localStorage one created below: it
+   keeps the long-standing key "looper-friends-state-v1" and the exact
+   same JSON serialization as before, so existing saved data restores
+   unchanged. A future cloud adapter only has to implement this same
+   load / save / remove surface over the same version 1 data object —
+   no application feature (saveLocal, saveSettingsNow, restoreLocal,
+   export / import) would need to change.
+
+   Scheduling stays OUTSIDE the adapter, in the persistence section
+   near the end of this file: saveLocal (250ms debounce, auto-save
+   gate), saveSettingsNow (immediate, even with auto-save off) and the
+   pagehide flush decide WHEN to save; the adapter only does the
+   actual read / write. Export / import (looper-export.txt) is the
+   user-facing portability mechanism and does not go through here.
+
+   This block sits at the very top because two bootstrap peeks — the
+   saved language (next section) and sampleAutoLoad (further down) —
+   must read the state before the rest of the app exists; they read
+   through Persistence.load() like everything else. The YouTube Data
+   API key is deliberately NOT part of this boundary: it lives under
+   its own key, is never part of the state object, and never leaves
+   the browser except to Google's API (see saveYtApiKey).
+   ===================================================================== */
+var PERSISTENCE_KEY = "looper-friends-state-v1";
+function createLocalStoragePersistence(key){
+return {
+kind: "localStorage",
+key: key,
+load: function(){
+try {
+var raw = localStorage.getItem(key);
+return raw? JSON.parse(raw): null;
+} catch(e){ return null; }
+},
+save: function(data){
+try { localStorage.setItem(key, JSON.stringify(data)); return true; }
+catch(e){ return false; }
+},
+remove: function(){
+try { localStorage.removeItem(key); return true; }
+catch(e){ return false; }
+}
+};
+}
+var Persistence = createLocalStoragePersistence(PERSISTENCE_KEY);
+
+/* =====================================================================
    UI wording / i18n — ALL display wording lives in this ONE section.
    Development language is Japanese: STRINGS.ja is the source text and
    STRINGS.en is the English counterpart. PAIRS lists the Japanese
@@ -1548,8 +1614,8 @@ header.intro{margin-bottom:6px}
 var LANG = "ja";
 var _langSaved = false;
 try {
-var _langRaw = localStorage.getItem("looper-friends-state-v1");
-if (_langRaw){ var _langData = JSON.parse(_langRaw); if (_langData && (_langData.lang === "en" || _langData.lang === "ja")){ LANG = _langData.lang; _langSaved = true; } }
+var _langData = Persistence.load();
+if (_langData && (_langData.lang === "en" || _langData.lang === "ja")){ LANG = _langData.lang; _langSaved = true; }
 } catch(e){}
 if (!_langSaved){
 try {
@@ -2621,8 +2687,8 @@ var lastYtLoopAt = 0;
    and come back when the samples are added again. */
 var sampleAutoLoad = true;
 try {
-var _sampleRaw = localStorage.getItem("looper-friends-state-v1");
-if (_sampleRaw){ var _sampleData = JSON.parse(_sampleRaw); if (_sampleData && typeof _sampleData.sampleAutoLoad === "boolean") sampleAutoLoad = _sampleData.sampleAutoLoad; }
+var _sampleData = Persistence.load();
+if (_sampleData && typeof _sampleData.sampleAutoLoad === "boolean") sampleAutoLoad = _sampleData.sampleAutoLoad;
 } catch(e){}
 var dormantLoops = [];        // raw saved loops whose sample song is not loaded
 var dormantComments = [];     // [{raw, idx}] raw saved comments ditto
@@ -7872,10 +7938,15 @@ document.querySelectorAll(".mode-btn").forEach(function(b){
 b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); });
 });
 
-/* ---------- Local persistence (localStorage) ----------
+/* ---------- Local persistence (via the Persistence boundary) ----------
    Saved loops, user-added songs, comments, the current song and the
-   playback speed are stored in this browser's localStorage as
-   versioned JSON and restored on open. The 32 sample songs are
+   playback speed are stored as versioned JSON and restored on open.
+   This section owns the state SHAPE (buildLocalData / restoreLocal)
+   and the save SCHEDULING (saveLocal's debounce and auto-save gate,
+   saveSettingsNow's immediate write, the pagehide flush); the actual
+   read / write goes through the Persistence adapter defined at the
+   top of this script (currently localStorage — see the "Persistence
+   boundary" comment there). The 32 sample songs are
    rebuilt from SAMPLES first and merged by URL, so they never
    duplicate — unless the user turned sample loading off in the
    settings tab (sampleAutoLoad), in which case they are not built
@@ -7885,7 +7956,7 @@ b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); })
    between sites. Local MP3 files themselves cannot be stored;
    only their title info is kept, and the file must be re-added
    before the song can play again. */
-var LS_KEY = "looper-friends-state-v1";
+var LS_KEY = Persistence.key; // same key as always ("looper-friends-state-v1"), now owned by the adapter
 var lsRestored = false, lsSaveTimer = null;
 var initialListSeeded = false; // 「曲リスト」setlist seeded (see seedInitialSetlist)
 var restoredCurrentSong = null, restoredSpeed = null, restoredCaptureSec = null, restoredSpeedPresets = null;
@@ -7982,7 +8053,7 @@ initialSetlistName: initialSetlistName
 function writeLocal(force){
 if (!lsRestored) return;
 if (!autoSave && !force) return;
-try { localStorage.setItem(LS_KEY, JSON.stringify(buildLocalData())); } catch(e){}
+Persistence.save(buildLocalData());
 }
 function saveLocal(){
 if (!lsRestored) return;
@@ -8008,11 +8079,7 @@ if (ref.s) return songs.filter(function(s){ return s.sample && s.url === ref.s;}
 return null;
 }
 function restoreLocal(){
-var data = null;
-try {
-var raw = localStorage.getItem(LS_KEY);
-if (raw) data = JSON.parse(raw);
-} catch(e){ data = null; }
+var data = Persistence.load();
 if (data && data.v === 1 && Array.isArray(data.songs)){
 var stats = newImportStats();
 var songMap = {};
