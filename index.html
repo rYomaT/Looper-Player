@@ -1534,29 +1534,35 @@ header.intro{margin-bottom:6px}
    Persistence boundary — the ONE place the app talks to storage.
    ---------------------------------------------------------------------
    Application code never touches a storage backend directly for the
-   main state. It goes through the `Persistence` adapter:
+   main state. It goes through the adapters created below, each with
+   the same surface:
 
-     Persistence.load()      -> the parsed state object (the version 1
-                                shape built by buildLocalData), or null
-                                when nothing is stored or the stored
-                                value cannot be read / parsed.
-     Persistence.save(data)  -> writes the state object; returns true
+     adapter.load()          -> the parsed state object, or null when
+                                nothing is stored or the stored value
+                                cannot be read / parsed.
+     adapter.save(data)      -> writes the state object; returns true
                                 when the write succeeded, false when
                                 the backend refused it (full, blocked…).
-     Persistence.remove()    -> deletes the stored state; returns true
-                                on success. (Reserved: no feature calls
-                                it yet; it completes the interface so a
-                                future adapter needs no extra surface.)
-     Persistence.key         -> the storage key / record name in use.
-     Persistence.kind        -> which backend is active ("localStorage").
+     adapter.remove()        -> deletes the stored state; returns true
+                                on success.
+     adapter.loadRaw()       -> the stored string exactly as stored
+                                (or null); adapter.saveRaw(str) writes
+                                a string verbatim. The startup
+                                migration uses these for the byte-exact
+                                v1 backup.
+     adapter.key             -> the storage key / record name in use.
+     adapter.kind            -> which backend is active ("localStorage").
 
-   The ONLY active adapter is the localStorage one created below: it
-   keeps the long-standing key "looper-friends-state-v1" and the exact
-   same JSON serialization as before, so existing saved data restores
-   unchanged. A future cloud adapter only has to implement this same
-   load / save / remove surface over the same version 1 data object —
-   no application feature (saveLocal, saveSettingsNow, restoreLocal,
-   export / import) would need to change.
+   The only backend is the localStorage one created below. Since
+   Phase 2 (Issue #5) there are three adapters over three keys: the
+   legacy "looper-friends-state-v1" (Persistence — read once by the
+   startup migration, then removed), the active
+   "looper-friends-state-v2" (PersistenceV2 — every save and restore
+   goes through it, carrying version 2 payloads), and the one-time
+   "looper-friends-state-v1-backup" (PersistenceV1Backup — the exact
+   v1 raw string, written and verified by the startup migration
+   before the first v2 write). loadRaw / saveRaw give the migration
+   the byte-exact access it needs.
 
    Scheduling stays OUTSIDE the adapter, in the persistence section
    near the end of this file: saveLocal (250ms debounce, auto-save
@@ -1568,7 +1574,9 @@ header.intro{margin-bottom:6px}
    This block sits at the very top because two bootstrap peeks — the
    saved language (next section) and sampleAutoLoad (further down) —
    must read the state before the rest of the app exists; they read
-   through Persistence.load() like everything else. The YouTube Data
+   through PersistenceV2.load() like everything else, and the
+   startup migration (right below the adapters) runs before both
+   peeks. The YouTube Data
    API key is deliberately NOT part of this boundary: it lives under
    its own key, is never part of the state object, and never leaves
    the browser except to Google's API (see saveYtApiKey).
@@ -1591,10 +1599,265 @@ catch(e){ return false; }
 remove: function(){
 try { localStorage.removeItem(key); return true; }
 catch(e){ return false; }
+},
+/* Raw-string access (Phase 2): the startup migration must copy the
+   legacy v1 payload byte-for-byte into the backup key and verify it
+   byte-for-byte, which the parsed load()/save() pair cannot do. */
+loadRaw: function(){
+try { return localStorage.getItem(key); } catch(e){ return null; }
+},
+saveRaw: function(raw){
+try { localStorage.setItem(key, String(raw)); return true; }
+catch(e){ return false; }
 }
 };
 }
 var Persistence = createLocalStoragePersistence(PERSISTENCE_KEY);
+/* Phase 2 storage keys (Issue #5): the active writer stores version 2
+   payloads under PersistenceV2's key; the legacy v1 key (Persistence)
+   becomes read-only — it is only ever read by the startup migration
+   below and removed once a v2 payload is safely in place. The exact
+   v1 raw string is preserved once in the backup key, and the moment
+   the backup's 30-day retention clock started is kept separately in
+   the meta key (the backup body itself stays byte-identical). */
+var PersistenceV2 = createLocalStoragePersistence("looper-friends-state-v2");
+var PersistenceV1Backup = createLocalStoragePersistence("looper-friends-state-v1-backup");
+/* Staging key for the startup migration: the migrated payload is
+   written and fully verified here BEFORE the active v2 key is
+   replaced, so a failed migration can never destroy a (possibly
+   corrupt but present) v2 value or the v1 source. Removed
+   best-effort after a successful migration. */
+var PersistenceV2Staging = createLocalStoragePersistence("looper-friends-state-v2-staging");
+/* Rollback key for the startup migration: before the active v2 key
+   is replaced, its exact original raw string is preserved here so
+   that, if the read-back verification of the new active value
+   fails, the original value can be restored (rollbackActiveV2).
+   An existing value is the recovery material of an earlier
+   interrupted attempt and is never overwritten: it is reused only
+   after a byte-for-byte comparison with the current active value,
+   and a differing value halts startup with "rollback-conflict"
+   before the active value is replaced. When the active v2 value
+   is absent while a rollback key exists, startup halts with
+   "rollback-conflict" and the key is preserved, never silently
+   deleted. Removed best-effort after a successful migration. */
+var PersistenceV2Previous = createLocalStoragePersistence("looper-friends-state-v2-previous");
+var V1_BACKUP_META_KEY = "looper-friends-state-v1-backup-meta";
+/* Fail-closed startup state: when the startup migration cannot prove
+   the saved data is safe, startupHalted stops restoreLocal, sample
+   building, seeding and every save, and the Init section shows a
+   plain notice instead of the app. Nothing is overwritten. */
+var startupHalted = false;
+var startupHaltReason = "";
+function haltStartup(reason){
+startupHalted = true;
+startupHaltReason = reason;
+}
+function readBackupMeta(){
+try {
+var raw = localStorage.getItem(V1_BACKUP_META_KEY);
+if (!raw) return null;
+var m = JSON.parse(raw);
+return (m && typeof m.backupCreatedAt === "string")? m: null;
+} catch(e){ return null; }
+}
+/* Record the start of the backup's 30-day retention clock. Called
+   from restoreLocal after the first successful v2 write + read-back
+   + restore; an existing record is kept (the clock starts once, at
+   the FIRST success). Best effort: a failed write simply means the
+   backup is never auto-deleted. */
+function recordBackupMetaIfNeeded(){
+try { if (!localStorage.getItem(PersistenceV1Backup.key)) return; } catch(e){ return; }
+if (readBackupMeta()) return;
+try { localStorage.setItem(V1_BACKUP_META_KEY, JSON.stringify({ backupCreatedAt: new Date().toISOString() })); } catch(e){}
+}
+/* 30-day backup retention: checked on every startup that found a
+   valid v2 payload. The backup is never deleted before 30 days have
+   passed since the recorded first success, deletion afterwards is
+   best-effort and never blocks startup, and a missing or
+   unparseable meta record means the backup is never deleted. */
+function maybeCleanupExpiredBackup(){
+var meta = readBackupMeta();
+if (!meta) return;
+var t = Date.parse(meta.backupCreatedAt);
+if (isNaN(t)) return;
+if (Date.now() - t < 30 * 24 * 60 * 60 * 1000) return;
+try { localStorage.removeItem(PersistenceV1Backup.key); } catch(e){}
+try { localStorage.removeItem(V1_BACKUP_META_KEY); } catch(e){}
+}
+/* Startup migration (Issue #5, Phase 2). Runs IMMEDIATELY — before
+   the language peek and the sampleAutoLoad peek below, and long
+   before restoreLocal — so every later read sees the v2 key only.
+   migrateV1toV2 and validateV2 are function declarations further
+   down this script, so hoisting makes them callable here.
+   Fail-closed throughout: any doubt halts startup with the stored
+   data untouched. */
+/* Roll back the active v2 key to the exact original raw string
+   preserved in the rollback key (PersistenceV2Previous). Returns
+   true only when the value written back reads back byte-identical
+   to the preserved string. On any failure it writes nothing more
+   and leaves every recovery key (rollback, staging, backup, legacy
+   v1) untouched, so the original data stays recoverable. */
+function rollbackActiveV2(){
+var prevRaw = PersistenceV2Previous.loadRaw();
+if (prevRaw == null) return false;
+if (!PersistenceV2.saveRaw(prevRaw)) return false;
+return PersistenceV2.loadRaw() === prevRaw;
+}
+function runStartupMigration(){
+var v2raw = PersistenceV2.loadRaw();
+var v1raw = Persistence.loadRaw();
+var backupRaw = PersistenceV1Backup.loadRaw();
+function parseOrNull(raw){
+if (raw == null) return null;
+try { return JSON.parse(raw); } catch(e){ return null; }
+}
+var v2data = parseOrNull(v2raw);
+if (v2data && validateV2(v2data).ok){
+/* Valid v2: adopt it; never migrate again. Only the backup
+   retention check remains. */
+maybeCleanupExpiredBackup();
+return;
+}
+var v1data = parseOrNull(v1raw);
+var v1valid = !!(v1data && v1data.v === 1 && Array.isArray(v1data.songs));
+if (v1valid){
+/* Migration — also the recovery path for a corrupt v2 with a
+   valid v1: the existing v2 value is only replaced after the new
+   payload has been fully built and validated, and if anything
+   fails both keys stay exactly as they were. */
+/* 0. Rollback-conflict is detected before ANY write, including backup
+   creation. If active v2 is absent while a rollback key exists, the
+   rollback key is recovery material from an earlier interrupted
+   attempt: halt immediately with "rollback-conflict" so no backup is
+   created and no other key is written or removed. The full rollback
+   handling below (save/verify/reuse/mismatch for the
+   active-v2-present case) is unchanged. */
+if (v2raw == null && PersistenceV2Previous.loadRaw() != null){ haltStartup("rollback-conflict"); return; }
+/* 1. Back up the exact v1 raw string and verify it byte-for-byte.
+   An existing backup is never overwritten: an identical one is
+   the leftover of an earlier interrupted migration and is simply
+   reused; a differing one is a conflict — stop and report. */
+if (backupRaw != null){
+if (backupRaw !== v1raw){ haltStartup("backup-conflict"); return; }
+} else {
+if (!PersistenceV1Backup.saveRaw(v1raw)){ haltStartup("backup-write-failed"); return; }
+if (PersistenceV1Backup.loadRaw() !== v1raw){ haltStartup("backup-verify-failed"); return; }
+}
+/* 2. Migrate and validate. */
+var migrated = migrateV1toV2(v1data);
+if (!validateV2(migrated).ok){ haltStartup("migration-invalid"); return; }
+/* Preserve the exact original active v2 raw string in the
+   rollback key BEFORE replacing the active value, so a failed
+   read-back verification of the new value can restore the
+   original. The active-v2-absent case is already detected at
+   step 0 above, before backup creation; the rest of this check
+   runs before the staging write below, and the contract for
+   the rollback key is: the rollback key is
+   recovery material from an earlier attempt and is never
+   discarded without verification, even when the active v2
+   value is absent. If the rollback key is absent and active v2
+   exists, save the current active value and verify it (as
+   before); if the rollback key already holds a value
+   byte-identical to the current active value, reuse it without
+   overwriting; if it holds a value different from the current
+   active value, halt with "rollback-conflict" BEFORE any write
+   to the active v2 key, with all recovery material (rollback
+   key, staging key, backup, legacy v1) retained. If active v2
+   is absent while a rollback key exists, the halt with
+   "rollback-conflict" happens at step 0 above, before backup
+   creation, so no backup is written on that path and the
+   preserved recovery data is not deleted by a migration that
+   never verified it. If both are absent, there is nothing to
+   preserve. */
+var prevRaw = PersistenceV2Previous.loadRaw();
+if (v2raw == null){
+if (prevRaw != null){ haltStartup("rollback-conflict"); return; }
+} else if (prevRaw == null){
+if (!PersistenceV2Previous.saveRaw(v2raw)){ haltStartup("v2-write-failed"); return; }
+if (PersistenceV2Previous.loadRaw() !== v2raw){ haltStartup("v2-verify-failed"); return; }
+} else if (prevRaw !== v2raw){
+haltStartup("rollback-conflict");
+return;
+}
+/* 3. Stage the migrated payload FIRST: serialize it once, write
+   it to the staging key, and verify the staged copy (byte-equal
+   read-back + parse + validate + deep-equal) BEFORE the active
+   v2 key is replaced. Only then is the active value swapped for
+   the staged string and itself read back and verified the same
+   way. On any failure here the corrupt active v2 value and the
+   v1 source stay exactly as they were and startup halts
+   (fail-closed); the staging key is removed best-effort only
+   after success. */
+var stagedRaw = JSON.stringify(migrated);
+if (!PersistenceV2Staging.saveRaw(stagedRaw)){ haltStartup("v2-write-failed"); return; }
+var stagedBack = PersistenceV2Staging.loadRaw();
+if (stagedBack !== stagedRaw){ haltStartup("v2-verify-failed"); return; }
+var stagedParsed = parseOrNull(stagedBack);
+if (!stagedParsed || !validateV2(stagedParsed).ok || !v2DeepEqual(stagedParsed, migrated)){ haltStartup("v2-verify-failed"); return; }
+if (!PersistenceV2.saveRaw(stagedRaw)){ haltStartup("v2-write-failed"); return; }
+var activeRaw = PersistenceV2.loadRaw();
+if (activeRaw !== stagedRaw){
+/* The original active value was already replaced: restore it
+   from the rollback key, then halt. No further writes and no
+   key removal on this path — all recovery material (rollback
+   key, staging key, backup, legacy v1) is retained. */
+if (v2raw != null){ haltStartup(rollbackActiveV2()? "v2-verify-failed": "v2-rollback-failed"); }
+else { haltStartup("v2-verify-failed"); }
+return;
+}
+var readBack = parseOrNull(activeRaw);
+if (!readBack || !validateV2(readBack).ok || !v2DeepEqual(readBack, migrated)){
+if (v2raw != null){ haltStartup(rollbackActiveV2()? "v2-verify-failed": "v2-rollback-failed"); }
+else { haltStartup("v2-verify-failed"); }
+return;
+}
+try { localStorage.removeItem(PersistenceV2Staging.key); } catch(e){}
+try { localStorage.removeItem(PersistenceV2Previous.key); } catch(e){}
+/* 4. The legacy v1 key is NOT removed here: it is removed only
+   after restore succeeds too (restoreLocal removes it once the
+   v2 payload has been written, read back AND restored). If
+   restore halts, the legacy key must remain. The backup meta is
+   likewise recorded by restoreLocal once the restore has
+   succeeded. */
+return;
+}
+/* No valid v2 and no valid v1. */
+if (backupRaw != null){ haltStartup("backup-only"); return; }
+if (v2raw != null){ haltStartup("v2-corrupt"); return; }
+if (v1raw != null){ haltStartup("legacy-corrupt"); return; }
+/* Nothing stored anywhere: a fresh install. The first save writes v2. */
+}
+runStartupMigration();
+/* The halt notice shown instead of the app when startup was stopped
+   to protect the saved data. Plain full-page text, Japanese and
+   English, with no button that could write data. */
+function showStartupHaltNotice(){
+var reasons = {
+"backup-conflict": "既存のバックアップが、保存データと一致しませんでした。/ The existing backup does not match the saved data.",
+"backup-write-failed": "バックアップを作成できませんでした。/ The backup could not be created.",
+"backup-verify-failed": "バックアップの確認に失敗しました。/ The backup could not be verified.",
+"migration-invalid": "保存データの変換結果が正しくありませんでした。/ The migrated data did not validate.",
+"v2-write-failed": "新しい保存形式への書き込みに失敗しました。/ Writing the new save format failed.",
+"v2-verify-failed": "書き込んだデータの確認に失敗しました。/ The written data could not be verified.",
+"v2-rollback-failed": "書き換え後の確認に失敗し、元のデータへの復旧も確認できませんでした。元のデータはバックアップに残っています。/ Verification after replacement failed, and restoring the original data could not be verified. The original data remains in the backup.",
+"rollback-conflict": "以前の復旧データが、現在の保存データと一致しませんでした。/ The recovery data from an earlier attempt does not match the current saved data.",
+"backup-only": "バックアップだけが残っていて、使える保存データがありません。/ Only a backup remains and there is no usable saved data.",
+"v2-corrupt": "保存データが壊れていて、復旧できる元のデータがありません。/ The saved data is corrupted and no source data remains to recover from.",
+"legacy-corrupt": "元の保存データが壊れていて、変換できません。/ The original saved data is corrupted and cannot be migrated.",
+"v1-unexpected": "古い形式のデータが新しい保存場所にありました。/ Version 1 data was found where version 2 data belongs."
+};
+try {
+var div = document.createElement("div");
+div.setAttribute("role", "alert");
+div.style.cssText = "position:fixed;inset:0;z-index:99999;background:#ffffff;color:#1a1a1a;padding:32px 20px;overflow:auto;line-height:1.8;font-size:15px;";
+div.innerHTML = "<h1 style=\"font-size:20px;margin:0 0 12px\">保存データを守るため、起動を停止しました</h1>" +
+"<p>保存データの移行または確認で問題が見つかったため、アプリの起動を止めました。<strong>データは上書きされていません。</strong>元の保存データとバックアップは、そのまま残っています。</p>" +
+"<p>理由：" + (reasons[startupHaltReason] || startupHaltReason) + "</p>" +
+"<h2 style=\"font-size:17px;margin:24px 0 8px\">Startup stopped to protect your saved data</h2>" +
+"<p>A problem was found while migrating or verifying your saved data, so the app did not start. <strong>Nothing was overwritten</strong> — your original saved data and its backup are untouched.</p>";
+document.body.appendChild(div);
+} catch(e){}
+}
 
 /* =====================================================================
    UI wording / i18n — ALL display wording lives in this ONE section.
@@ -1614,7 +1877,7 @@ var Persistence = createLocalStoragePersistence(PERSISTENCE_KEY);
 var LANG = "ja";
 var _langSaved = false;
 try {
-var _langData = Persistence.load();
+var _langData = PersistenceV2.load();
 if (_langData && (_langData.lang === "en" || _langData.lang === "ja")){ LANG = _langData.lang; _langSaved = true; }
 } catch(e){}
 if (!_langSaved){
@@ -2527,8 +2790,52 @@ var SAMPLES = [
 ];
 
 /* ---------- State (persisted to localStorage; see restoreLocal) ---------- */
-var uid = 1;
-function nextId(){ return uid++;}
+/* Phase 2 ID foundation (Issue #5): live entity ids are opaque
+   prefixed strings — Song sng_, Loop lop_, Comment cmt_, loop set
+   lps_, setlist stl_ — the same ids the v2 payload carries, so an
+   id never changes across save / reload. New ids are prefixed
+   UUIDs: crypto.randomUUID() when available, otherwise a
+   crypto.getRandomValues()-based UUID v4. Math.random() is never
+   used; when no cryptographic randomness source exists at all, id
+   generation FAILS (throws) rather than minting a guessable id —
+   mintId tells the user and the exception aborts the creation
+   before any partial state is stored. Built-in sample catalogue
+   entries instead carry deterministic ids (see detSampleSongId /
+   detSampleCommentId and ensureLoop / ensureSampleLoops), matching
+   what migrateV1toV2 derives for the same catalogue data. */
+function uuidV4(){
+if (typeof crypto !== "undefined" && crypto && typeof crypto.randomUUID === "function"){
+return crypto.randomUUID();
+}
+if (typeof crypto !== "undefined" && crypto && typeof crypto.getRandomValues === "function"){
+var b = new Uint8Array(16);
+crypto.getRandomValues(b);
+b[6] = (b[6] & 0x0f) | 0x40; /* version 4 */
+b[8] = (b[8] & 0x3f) | 0x80; /* variant 10xx */
+var h = [];
+for (var i = 0; i < 16; i++) h.push(("0" + b[i].toString(16)).slice(-2));
+return h[0] + h[1] + h[2] + h[3] + "-" + h[4] + h[5] + "-" + h[6] + h[7] + "-" + h[8] + h[9] + "-" + h[10] + h[11] + h[12] + h[13] + h[14] + h[15];
+}
+throw new Error("mintId: no cryptographic randomness source available");
+}
+function mintId(prefix){
+try {
+return prefix + uuidV4();
+} catch(e){
+toast("IDを作成できませんでした（このブラウザでは安全な乱数が使えません）");
+throw e;
+}
+}
+/* The creation timestamp pair every live entity carries: natively
+   created entities get their real creation time and no estimate
+   flag; migrated / imported-from-v1 entities keep the Phase 1
+   estimate semantics (see migrateV1toV2). */
+function nativeStamp(){
+return { createdAt: new Date().toISOString(), createdAtEstimated: false };
+}
+function sampleStamp(){
+return { createdAt: null, createdAtEstimated: true };
+}
 var songs = [];
 var comments = []; // {id, songId, time|null, name, text, parentId}
 var currentSong = null;
@@ -2687,13 +2994,21 @@ var lastYtLoopAt = 0;
    and come back when the samples are added again. */
 var sampleAutoLoad = true;
 try {
-var _sampleData = Persistence.load();
+var _sampleData = PersistenceV2.load();
 if (_sampleData && typeof _sampleData.sampleAutoLoad === "boolean") sampleAutoLoad = _sampleData.sampleAutoLoad;
 } catch(e){}
-var dormantLoops = [];        // raw saved loops whose sample song is not loaded
+/* Dormant stores are V2-SHAPED since Phase 2: dormantLoops holds
+   full v2 loop entities, dormantComments [{raw: v2 comment entity,
+   idx}], dormantPractice list name -> [{songId, loopId}] with v2
+   ids, dormantSongLists list name -> [v2 song ids], and
+   dormantSongs keeps the full v2 song entity of every unloaded
+   sample song (id -> entity) so the writer can emit it and no
+   reference ever dangles. */
+var dormantLoops = [];        // v2 loop entities whose sample song is not loaded
 var dormantComments = [];     // [{raw, idx}] raw saved comments ditto
-var dormantPractice = {};     // list name -> raw practice items ditto
-var dormantSongLists = {};    // list name -> raw song refs ditto
+var dormantPractice = {};     // list name -> [{songId, loopId}] ditto
+var dormantSongLists = {};    // list name -> [v2 song ids] ditto
+var dormantSongs = {};        // v2 song id -> full v2 song entity (unloaded sample songs)
 var restoredCommentMap = {};  // saved comment index -> live comment id (from restoreLocal)
 function sampleSongCount(){ return songs.filter(function(s){ return s.sample; }).length; }
 function sampleBadgeHtml(song){ return song && song.sample? ' <span class="sample-badge">サンプル</span>': ""; }
@@ -2702,15 +3017,17 @@ var added = 0;
 SAMPLES.forEach(function(s, idx){
 var exists = songs.some(function(x){ return x.sample && x.url === s.url; });
 if (exists) return;
-songs.push({ id: nextId(), title: s.title, artist: s.artist, type: s.type,
-url: s.url, videoId: ytId(s.url), sample: true, sampleOrder: idx });
+var sStamp = sampleStamp();
+songs.push({ id: detSampleSongId(s.url), title: s.title, artist: s.artist, type: s.type,
+url: s.url, videoId: ytId(s.url), sample: true, sampleOrder: idx, createdAt: sStamp.createdAt, createdAtEstimated: sStamp.createdAtEstimated });
 added++;
 });
 if (added){
 var firstSample = songs.filter(function(s){ return s.sample && s.url === SAMPLES[0].url; })[0];
 if (firstSample && !comments.some(function(c){ return c.songId === firstSample.id; })){
-comments.push({ id: nextId(), songId: firstSample.id, time: 0, name: "サンプル", text: "イントロの12弦アルペジオ。まずは0.75倍で指の順番を確認するのがおすすめ。", parentId: null });
-comments.push({ id: nextId(), songId: firstSample.id, time: 62, name: "サンプル", text: "歌に入る前のコードチェンジ（Em→G）が引っかかりやすいところ。A–Bループでここだけ繰り返そう。", parentId: null });
+var cStamp1 = sampleStamp();
+comments.push({ id: detSampleCommentId(firstSample.id, 0, "サンプル", "イントロの12弦アルペジオ。まずは0.75倍で指の順番を確認するのがおすすめ。"), songId: firstSample.id, time: 0, name: "サンプル", text: "イントロの12弦アルペジオ。まずは0.75倍で指の順番を確認するのがおすすめ。", parentId: null, createdAt: cStamp1.createdAt, createdAtEstimated: cStamp1.createdAtEstimated });
+comments.push({ id: detSampleCommentId(firstSample.id, 62, "サンプル", "歌に入る前のコードチェンジ（Em→G）が引っかかりやすいところ。A–Bループでここだけ繰り返そう。"), songId: firstSample.id, time: 62, name: "サンプル", text: "歌に入る前のコードチェンジ（Em→G）が引っかかりやすいところ。A–Bループでここだけ繰り返そう。", parentId: null, createdAt: cStamp1.createdAt, createdAtEstimated: cStamp1.createdAtEstimated });
 }
 }
 var restored = restoreDormantSampleData();
@@ -2726,31 +3043,43 @@ else toast("サンプル曲はすべて読み込み済みです（" + sampleSong
 }
 return added;
 }
+/* Revive dormant entries now that the sample songs are loaded.
+   Dormant entries are v2-shaped (Phase 2): loops and comments are
+   full v2 entities adopted by id, comment parents resolve by v2
+   parent id (a parent revived earlier in this same pass resolves
+   through the v2-id map; a parent that is already live resolves by
+   id directly; a missing parent becomes null), practice items
+   resolve by loop id and setlist entries by song id. Live sample
+   songs carry the same deterministic ids as the dormant entities
+   reference, so resolution is by id throughout. */
 function restoreDormantSampleData(){
 var restored = 0;
 if (dormantLoops.length){
 var stats = newImportStats();
 dormantLoops.forEach(function(l){
-var song = songs.filter(function(s){ return s.sample && l.song && s.url === l.song.s; })[0];
-if (song) ensureLoop(song.id, l.name, l.a, l.b, stats, l.note, l.speed);
+var song = songs.filter(function(s){ return s.sample && s.id === l.songId; })[0];
+if (song) ensureLoop(song.id, l.name, l.a, l.b, stats, l.note, l.speed, { id: l.id, createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated });
 });
 restored += stats.addedLoops;
 dormantLoops = [];
 }
 if (dormantComments.length){
 var cstats = newImportStats();
-var cmap = {};
+var cmap = {}; // v2 comment id -> live comment id (revived in this pass)
 dormantComments.slice().sort(function(x, y){ return x.idx - y.idx; }).forEach(function(d){
 var c = d.raw;
-var song = songs.filter(function(s){ return s.sample && c.song && s.url === c.song.s; })[0];
+var song = songs.filter(function(s){ return s.sample && s.id === c.songId; })[0];
 if (!song) return;
 var parentId = null;
-if (c.parent != null){
-if (cmap[c.parent] != null) parentId = cmap[c.parent];
-else if (restoredCommentMap[c.parent] != null) parentId = restoredCommentMap[c.parent];
+if (c.parentId != null){
+if (cmap[c.parentId] != null) parentId = cmap[c.parentId];
+else {
+var pc = comments.filter(function(x){ return x.id === c.parentId; })[0];
+if (pc) parentId = pc.id;
 }
-var created = ensureComment(song.id, c.time == null? null: c.time, c.name, c.text, parentId, cstats);
-if (created) cmap[d.idx] = created.id;
+}
+var created = ensureComment(song.id, c.time == null? null: c.time, c.name, c.text, parentId, cstats, { id: c.id, createdAt: c.createdAt != null? c.createdAt: null, createdAtEstimated: !!c.createdAtEstimated });
+if (created) cmap[c.id] = created.id;
 });
 restored += cstats.addedComments;
 dormantComments = [];
@@ -2759,9 +3088,9 @@ Object.keys(dormantPractice).forEach(function(name){
 var list = (typeof practiceLists !== "undefined"? practiceLists: []).filter(function(l){ return l.name === name; })[0];
 if (!list) return;
 dormantPractice[name].forEach(function(it){
-var song = songs.filter(function(s){ return s.sample && it.song && s.url === it.song.s; })[0];
+var song = songs.filter(function(s){ return s.sample && s.id === it.songId; })[0];
 if (!song) return;
-var sec = (loopSections[song.id] || []).filter(function(x){ return Math.abs(x.a - it.a) < 0.005 && Math.abs(x.b - it.b) < 0.005; })[0];
+var sec = (loopSections[song.id] || []).filter(function(x){ return x.id === it.loopId; })[0];
 if (sec && !list.items.some(function(y){ return y.songId === song.id && y.loopId === sec.id; })){ list.items.push({ songId: song.id, loopId: sec.id }); restored++; }
 });
 });
@@ -2769,12 +3098,17 @@ dormantPractice = {};
 Object.keys(dormantSongLists).forEach(function(name){
 var list = (typeof songLists !== "undefined"? songLists: []).filter(function(l){ return l.name === name; })[0];
 if (!list) return;
-dormantSongLists[name].forEach(function(ref){
-var song = songs.filter(function(s){ return s.sample && s.url === ref.s; })[0];
+dormantSongLists[name].forEach(function(sid){
+var song = songs.filter(function(s){ return s.sample && s.id === sid; })[0];
 if (song && list.songIds.indexOf(song.id) < 0){ list.songIds.push(song.id); restored++; }
 });
 });
 dormantSongLists = {};
+/* Every revived sample song leaves the dormant song store: the
+   live song now carries its entity. */
+Object.keys(dormantSongs).forEach(function(id){
+if (songs.some(function(s){ return s.id === id; })) delete dormantSongs[id];
+});
 return restored;
 }
 
@@ -2970,9 +3304,14 @@ function ensureSampleLoops(){
 var changed = 0;
 var stats = newImportStats();
 var setsByName = {};
+var createdSets = [];
 SAMPLE_LOOP_SET_NAMES.forEach(function(nm){
 var l = practiceLists.filter(function(x){ return x.name === nm; })[0];
-if (!l){ l = { id: nextId(), name: nm, items: [] }; practiceLists.push(l); changed++; }
+if (!l){
+var sStamp = sampleStamp();
+l = { id: "lps_pending_" + createdSets.length, name: nm, items: [], createdAt: sStamp.createdAt, createdAtEstimated: sStamp.createdAtEstimated };
+practiceLists.push(l); createdSets.push(l); changed++;
+}
 setsByName[nm] = l;
 });
 SAMPLE_LOOPS.forEach(function(entry){
@@ -2988,18 +3327,26 @@ if (!l.items.some(function(y){ return y.songId === song.id && y.loopId === sec.i
 });
 });
 });
+/* A sample loop set created in THIS call gets its deterministic id
+   only now, after its items are populated — the same id
+   migrateV1toV2 derives from the set's name + items. An existing
+   set's id is never re-derived: a user set that merely shares a
+   sample set's name keeps its own id. */
+createdSets.forEach(function(l){ l.id = detLoopSetId(l.name, l.items); });
 return changed + stats.addedLoops;
 }
 
-if (sampleAutoLoad){
+if (!startupHalted && sampleAutoLoad){
 SAMPLES.forEach(function(s, idx){
-songs.push({ id: nextId(), title:s.title, artist:s.artist, type:s.type,
-url:s.url, videoId: ytId(s.url), sample:true, sampleOrder: idx});
+var sStamp = sampleStamp();
+songs.push({ id: detSampleSongId(s.url), title:s.title, artist:s.artist, type:s.type,
+url:s.url, videoId: ytId(s.url), sample:true, sampleOrder: idx, createdAt: sStamp.createdAt, createdAtEstimated: sStamp.createdAtEstimated});
 });
 // A couple of starter comments on the first sample so friends see how it works
 if (songs.length){
-comments.push({ id: nextId(), songId: songs[0].id, time: 0, name:"サンプル", text:"イントロの12弦アルペジオ。まずは0.75倍で指の順番を確認するのがおすすめ。", parentId:null});
-comments.push({ id: nextId(), songId: songs[0].id, time: 62, name:"サンプル", text:"歌に入る前のコードチェンジ（Em→G）が引っかかりやすいところ。A–Bループでここだけ繰り返そう。", parentId:null});
+var cStamp = sampleStamp();
+comments.push({ id: detSampleCommentId(songs[0].id, 0, "サンプル", "イントロの12弦アルペジオ。まずは0.75倍で指の順番を確認するのがおすすめ。"), songId: songs[0].id, time: 0, name:"サンプル", text:"イントロの12弦アルペジオ。まずは0.75倍で指の順番を確認するのがおすすめ。", parentId:null, createdAt: cStamp.createdAt, createdAtEstimated: cStamp.createdAtEstimated});
+comments.push({ id: detSampleCommentId(songs[0].id, 62, "サンプル", "歌に入る前のコードチェンジ（Em→G）が引っかかりやすいところ。A–Bループでここだけ繰り返そう。"), songId: songs[0].id, time: 62, name:"サンプル", text:"歌に入る前のコードチェンジ（Em→G）が引っかかりやすいところ。A–Bループでここだけ繰り返そう。", parentId:null, createdAt: cStamp.createdAt, createdAtEstimated: cStamp.createdAtEstimated});
 }
 }
 
@@ -3668,8 +4015,8 @@ return '<span class="cbadge" title="保存ループ ' + lc + '件">🔁<span cla
 function refreshSongBadges(){
 document.querySelectorAll("#songList .song").forEach(function(row){
 var holder = row.querySelector(".song-icons");
-var id = parseInt(row.getAttribute("data-song-id"), 10);
-if (holder && !isNaN(id)) holder.innerHTML = badgesHtml(id);
+var id = row.getAttribute("data-song-id");
+if (holder && id) holder.innerHTML = badgesHtml(id);
 });
 renderCompact();
 if (typeof renderMgmtRows === "function") renderMgmtRows();
@@ -3801,7 +4148,8 @@ toast("YouTubeのURLを正しく入れてください"); return;
 }
 var artist = ytAutoArtist;
 function finish(title, art){
-var s = { id: nextId(), title: title || "YouTube動画", artist: art, type:"youtube", url:url, videoId:vid};
+var st = nativeStamp();
+var s = { id: mintId("sng_"), title: title || "YouTube動画", artist: art, type:"youtube", url:url, videoId:vid, createdAt: st.createdAt, createdAtEstimated: st.createdAtEstimated};
 songs.push(s); $("ytTitle").value = $("ytUrl").value = ""; ytAutoTitle = ""; ytAutoArtist = "";
 renderSongs(); afterSongAdded(s); toast("追加しました");
 }
@@ -3946,8 +4294,9 @@ function doAdd(){
 if (row.classList.contains("added")) return;
 row.classList.add("added");
 add.textContent = "追加済み";
-var s = { id: nextId(), title: it.title || "YouTube動画", artist: it.channel || "", type: "youtube",
-url: "https://www.youtube.com/watch?v=" + it.videoId, videoId: it.videoId };
+var st = nativeStamp();
+var s = { id: mintId("sng_"), title: it.title || "YouTube動画", artist: it.channel || "", type: "youtube",
+url: "https://www.youtube.com/watch?v=" + it.videoId, videoId: it.videoId, createdAt: st.createdAt, createdAtEstimated: st.createdAtEstimated };
 songs.push(s);
 renderSongs(); afterSongAdded(s);
 toast("追加しました：" + s.title);
@@ -4167,7 +4516,8 @@ var dup = null;
 secs.forEach(function(x){ if (!dup && Math.abs(x.a - a) < 0.005 && Math.abs(x.b - b) < 0.005) dup = x; });
 var sec = dup;
 if (!sec){
-sec = { id: nextId(), name: nextAutoLoopName(secs), a: a, b: b, note: note, speed: clampSpeed(speed) };
+var yst = nativeStamp();
+sec = { id: mintId("lop_"), name: nextAutoLoopName(secs), a: a, b: b, note: note, speed: clampSpeed(speed), createdAt: yst.createdAt, createdAtEstimated: yst.createdAtEstimated };
 secs.push(sec);
 }
 activateSection(sec);
@@ -4190,10 +4540,11 @@ return;
 }
 var did = driveId(url), s;
 if (did){
-s = { id: nextId(), title: $("drTitle").value.trim() || "Driveの曲", artist:"Google Drive", type:"drive", url:url,
-playUrl:"https://drive.google.com/uc?export=download&id=" + did};
+var dst = nativeStamp();
+s = { id: mintId("sng_"), title: $("drTitle").value.trim() || "Driveの曲", artist:"Google Drive", type:"drive", url:url,
+playUrl:"https://drive.google.com/uc?export=download&id=" + did, createdAt: dst.createdAt, createdAtEstimated: dst.createdAtEstimated};
 } else {
-s = { id: nextId(), title: $("drTitle").value.trim() || "MP3 URL", artist:"", type:"audio", url:url, playUrl:url};
+s = { id: mintId("sng_"), title: $("drTitle").value.trim() || "MP3 URL", artist:"", type:"audio", url:url, playUrl:url, createdAt: dst.createdAt, createdAtEstimated: dst.createdAtEstimated};
 }
 songs.push(s); $("drTitle").value = $("drUrl").value = "";
 renderSongs(); afterSongAdded(s); toast("追加しました");
@@ -4204,7 +4555,8 @@ if (!files ||!files.length){ toast("MP3ファイルを選んでください"); r
 var first = null;
 Array.prototype.forEach.call(files, function(f){
 var objUrl = URL.createObjectURL(f);
-var s = { id: nextId(), title: f.name.replace(/\.[^.]+$/,""), artist:"ローカルファイル", type:"local", url:f.name, playUrl:objUrl, objectUrl:objUrl};
+var lst = nativeStamp();
+var s = { id: mintId("sng_"), title: f.name.replace(/\.[^.]+$/,""), artist:"ローカルファイル", type:"local", url:f.name, playUrl:objUrl, objectUrl:objUrl, createdAt: lst.createdAt, createdAtEstimated: lst.createdAtEstimated};
 songs.push(s); if (!first) first = s;
 });
 $("localFiles").value = "";
@@ -4481,7 +4833,8 @@ renderSections(); renderCompact();
 return { sec: dup, updated: false, duplicate: true };
 }
 var name = nextAutoLoopName(secs);
-var sec = { id: nextId(), name: name, a: a, b: b, note: "", speed: clampSpeed(speed)};
+var fst = nativeStamp();
+var sec = { id: mintId("lop_"), name: name, a: a, b: b, note: "", speed: clampSpeed(speed), createdAt: fst.createdAt, createdAtEstimated: fst.createdAtEstimated};
 secs.push(sec); flagSavedId = sec.id;
 renderSections(); renderCompact();
 return { sec: sec, updated: false, duplicate: false };
@@ -4537,7 +4890,8 @@ secs.forEach(function(x){ if (!dup && Math.abs(x.a - a) < 0.005 && Math.abs(x.b 
 var made = null;
 if (dup){ flagSavedId = dup.id; }
 else {
-var sec = { id: nextId(), name: nextAutoLoopName(secs), a: a, b: b, note: "", speed: v};
+var cst = nativeStamp();
+var sec = { id: mintId("lop_"), name: nextAutoLoopName(secs), a: a, b: b, note: "", speed: v, createdAt: cst.createdAt, createdAtEstimated: cst.createdAtEstimated};
 secs.push(sec); made = sec; flagSavedId = sec.id;
 }
 updateAB();
@@ -4864,10 +5218,13 @@ setTimeout(scrollLoopEditorIntoView, 60);
 function visibleSections(){
 if (!currentSong) return [];
 var secs = sectionsOf(currentSong.id).slice();
-if (loopSortOrder === "created") secs.sort(function(x, y){ return x.id - y.id; });
-else if (loopSortOrder === "name") secs.sort(function(x, y){ return String(x.name || "").localeCompare(String(y.name || ""), "ja") || x.a - y.a || x.id - y.id; });
-else if (loopSortOrder === "speed") secs.sort(function(x, y){ return (x.speed == null? 1: Number(x.speed)) - (y.speed == null? 1: Number(y.speed)) || x.a - y.a || x.id - y.id; });
-else secs.sort(function(x, y){ return x.a - y.a || x.id - y.id; });
+/* Ids are opaque strings since Phase 2, so they can no longer be
+   subtracted as a tiebreak; the stable sort keeps the array order
+   (creation order) wherever the old numeric-id tiebreak applied. */
+if (loopSortOrder === "created") secs.sort(function(x, y){ return 0; });
+else if (loopSortOrder === "name") secs.sort(function(x, y){ return String(x.name || "").localeCompare(String(y.name || ""), "ja") || x.a - y.a; });
+else if (loopSortOrder === "speed") secs.sort(function(x, y){ return (x.speed == null? 1: Number(x.speed)) - (y.speed == null? 1: Number(y.speed)) || x.a - y.a; });
+else secs.sort(function(x, y){ return x.a - y.a; });
 return secs;
 }
 /* Colorful rounded tag for a saved loop's rate: the hue slides from blue
@@ -4880,13 +5237,25 @@ var h = Math.round(210 - t * 210);
 return "background:hsl(" + h + ",85%,86%);color:hsl(" + h + ",65%,27%);border-color:hsl(" + h + ",70%,52%)";
 }
 /* Each saved loop gets its own automatically generated color. Hues are
-   spread by the golden angle (137.508°) from the loop's id, so colors do
+   spread by the golden angle (137.508°) from the loop's id (string ids
+   are hashed to a number first), so colors do
    not overlap / repeat and a loop keeps the same color when the list is
    re-sorted or another loop is deleted. The list item is tinted lightly
    with this color, and the timeline block for the same loop uses the
    same color, so the two match. */
 function loopHue(sec){
 var seed = (sec && sec.id)? sec.id: 1;
+if(typeof seed === "string"){
+/* Since Phase 2 loop ids are strings ("lop_<uuid>" or "lop_" + a
+   numeric hash), and a string times a number is NaN. Hash the string
+   deterministically to a number first, then apply the same golden-
+   angle step, so the hue stays finite and stable per loop id. */
+var h = 0;
+for(var i = 0; i < seed.length; i++){
+h = (Math.imul(h, 31) + seed.charCodeAt(i)) >>> 0;
+}
+return Math.round((h * 137.508) % 360) % 360;
+}
 return Math.round((seed * 137.508) % 360);
 }
 function loopColor(sec){
@@ -4926,7 +5295,7 @@ var secs = visibleSections();
 function wireAddList(root, sec){
 root.querySelectorAll(".addlist-pick").forEach(function(b){
 b.addEventListener("click", function(){
-var listId = parseInt(b.getAttribute("data-list"), 10);
+var listId = b.getAttribute("data-list");
 var list = practiceLists.filter(function(l){ return l.id === listId; })[0];
 var has = !!(list && list.items.some(function(it){ return it.songId === currentSong.id && it.loopId === sec.id; }));
 if (has) removeLoopFromPracticeList(listId, currentSong.id, sec.id);
@@ -4938,7 +5307,8 @@ var createBtn = root.querySelector(".addlist-create");
 if (createBtn) createBtn.addEventListener("click", function(){
 var nm = root.querySelector(".addlist-new-name").value.trim();
 if (!nm){ toast("ループセットの名前を入れてください"); return;}
-var nl = { id: nextId(), name: nm, items: [] };
+var nst = nativeStamp();
+var nl = { id: mintId("lps_"), name: nm, items: [], createdAt: nst.createdAt, createdAtEstimated: nst.createdAtEstimated };
 practiceLists.push(nl);
 addLoopToPracticeList(nl.id, currentSong.id, sec.id);
 renderSections();
@@ -5583,7 +5953,8 @@ var nBtn = list.querySelector(".sp-create-btn");
 function doCreateBare(){
 var nm = nName.value.trim();
 if (!nm){ toast("ループセットの名前を入れてください"); nName.focus(); return; }
-practiceLists.push({ id: nextId(), name: nm, items: [] });
+var bst = nativeStamp();
+practiceLists.push({ id: mintId("lps_"), name: nm, items: [], createdAt: bst.createdAt, createdAtEstimated: bst.createdAtEstimated });
 saveLocal();
 setPanelSig = "";
 renderSections();
@@ -5634,7 +6005,7 @@ return '<button class="btn small addlist-pick sp-set-btn' + (has? " in-set": "")
 }).join("");
 list.querySelectorAll(".sp-set-btn").forEach(function(btn){
 btn.addEventListener("click", function(){
-var listId = parseInt(btn.getAttribute("data-list"), 10);
+var listId = btn.getAttribute("data-list");
 var target = pls.filter(function(l){ return l.id === listId; })[0];
 var has = !!(target && target.items.some(function(it){ return it.songId === currentSong.id && it.loopId === sec.id; }));
 if (has) removeLoopFromPracticeList(listId, currentSong.id, sec.id);
@@ -5665,7 +6036,8 @@ var createBtn = list.querySelector(".sp-create-btn");
 function doCreateFromPanel(){
 var nm = createName.value.trim();
 if (!nm){ toast("ループセットの名前を入れてください"); createName.focus(); return; }
-var nl = { id: nextId(), name: nm, items: [] };
+var pst = nativeStamp();
+var nl = { id: mintId("lps_"), name: nm, items: [], createdAt: pst.createdAt, createdAtEstimated: pst.createdAtEstimated };
 practiceLists.push(nl);
 addLoopToPracticeList(nl.id, currentSong.id, sec.id);
 setPanelSig = "";
@@ -5708,7 +6080,8 @@ function doCreateNewSet(){
 var nm = newName.value.trim();
 if (!nm){ toast("ループセットの名前を入れてください"); newName.focus(); return; }
 var s2 = panelSelectedSec();
-var nl = { id: nextId(), name: nm, items: [] };
+var nst2 = nativeStamp();
+var nl = { id: mintId("lps_"), name: nm, items: [], createdAt: nst2.createdAt, createdAtEstimated: nst2.createdAtEstimated };
 practiceLists.push(nl);
 if (s2 && currentSong) addLoopToPracticeList(nl.id, currentSong.id, s2.id);
 else { saveLocal(); toast("ループセット「" + nm + "」を作りました"); }
@@ -5904,7 +6277,7 @@ if (Date.now() < tlSuppressClickUntil) return;
 if (!currentSong || !getDur()) return;
 var secEl = e.target && e.target.closest? e.target.closest(".tl-sec"): null;
 if (secEl && secEl.getAttribute("data-sec-id")){
-var sid = parseInt(secEl.getAttribute("data-sec-id"), 10);
+var sid = secEl.getAttribute("data-sec-id");
 var sec = sectionsOf(currentSong.id).filter(function(s){ return s.id === sid;})[0];
 if (sec){ activateSection(sec); return;}
 }
@@ -6059,7 +6432,8 @@ e.preventDefault();
 if (!currentSong){ toast("先に曲を選んでください"); return;}
 var text = $("cText").value.trim();
 if (!text){ toast("コメントを書いてください"); return;}
-comments.push({ id: nextId(), songId: currentSong.id, time: stampTime, name: $("cName").value.trim() || "名無し", text:text, parentId:null});
+var cmst = nativeStamp();
+comments.push({ id: mintId("cmt_"), songId: currentSong.id, time: stampTime, name: $("cName").value.trim() || "名無し", text:text, parentId:null, createdAt: cmst.createdAt, createdAtEstimated: cmst.createdAtEstimated});
 $("cText").value = ""; stampTime = null; updateStampView();
 renderComments(); toast("コメントしました");
 });
@@ -6090,9 +6464,10 @@ form.addEventListener("submit", function(e){
 e.preventDefault();
 var txt = form.querySelector(".r-text").value.trim();
 if (!txt) return;
-comments.push({ id: nextId(), songId: c.songId, time: null,
+var rpst = nativeStamp();
+comments.push({ id: mintId("cmt_"), songId: c.songId, time: null,
 name: form.querySelector(".r-name").value.trim() || $("cName").value.trim() || "名無し",
-text: txt, parentId: c.id});
+text: txt, parentId: c.id, createdAt: rpst.createdAt, createdAtEstimated: rpst.createdAtEstimated});
 renderComments(); toast("返信しました");
 });
 }
@@ -6108,12 +6483,11 @@ if (!mine.length){ list.innerHTML = '<p class="no-comments">まだコメント�
 var tops = mine.filter(function(c){ return!c.parentId;});
 tops.sort(function(a,b){
 var ta = a.time==null? 1e12: a.time, tb = b.time==null? 1e12: b.time;
-return ta - tb || a.id - b.id;
+return ta - tb; /* ties keep array (creation) order — ids are opaque strings since Phase 2 */
 });
 tops.forEach(function(c){
 list.appendChild(commentEl(c, false));
 mine.filter(function(r){ return r.parentId === c.id;})
-.sort(function(a,b){ return a.id - b.id;})
 .forEach(function(r){ list.appendChild(commentEl(r, true));});
 });
 refreshSongBadges();
@@ -6158,40 +6532,57 @@ lines.push(JSON.stringify(buildExportData()));
 lines.push("DATA>>>");
 return lines.join("\n");
 }
+/* Full v2 entity serializers, shared by the export builders and
+   buildLocalDataV2 so every v2 payload carries identical entity
+   shapes (ids, createdAt, createdAtEstimated). */
+function v2SongEntity(s){
+var e = { id: s.id, title: s.title, artist: s.artist || "", type: s.type, url: s.type === "local"? "": (s.url || ""),
+createdAt: s.createdAt != null? s.createdAt: null, createdAtEstimated: !!s.createdAtEstimated };
+if (s.sample) e.sample = true;
+return e;
+}
+function v2LoopEntity(sec, songId){
+return { id: sec.id, songId: songId, name: sec.name, a: sec.a, b: sec.b, note: sec.note || "", speed: sec.speed != null? sec.speed: null,
+createdAt: sec.createdAt != null? sec.createdAt: null, createdAtEstimated: !!sec.createdAtEstimated };
+}
+function v2CommentEntity(c){
+return { id: c.id, songId: c.songId, time: c.time == null? null: c.time, name: c.name, text: c.text, parentId: c.parentId != null? c.parentId: null,
+createdAt: c.createdAt != null? c.createdAt: null, createdAtEstimated: !!c.createdAtEstimated };
+}
+function v2PracticeListEntity(l){
+return { id: l.id, name: l.name, items: l.items.map(function(it){ return { songId: it.songId, loopId: it.loopId }; }),
+createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated };
+}
+function v2SongListEntity(l){
+return { id: l.id, name: l.name, songIds: l.songIds.slice(),
+createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated };
+}
+function initialSetlistIdNow(){
+var isl = songLists.filter(function(l){ return l.name === initialSetlistName; })[0];
+return isl? isl.id: null;
+}
+/* The export DATA block is v2 since Phase 2: full id-based
+   entities and references (the human-readable text above it is
+   unchanged). Older v1 exports still import through the v1
+   compatibility route in importFromData. */
 function buildExportData(){
-var songIndex = {};
-songs.forEach(function(s, i){ songIndex[s.id] = i;});
-var commentIndex = {};
-comments.forEach(function(c, i){ commentIndex[c.id] = i;});
 var loopData = [];
 Object.keys(loopSections).forEach(function(sid){
-var idx = songIndex[sid];
-if (idx == null) return;
-(loopSections[sid] || []).forEach(function(sec){
-loopData.push({ song: idx, name: sec.name, a: sec.a, b: sec.b, note: sec.note || "", speed: sec.speed != null? sec.speed: null});
-});
+var song = findSongById(sid);
+if (!song) return;
+(loopSections[sid] || []).forEach(function(sec){ loopData.push(v2LoopEntity(sec, song.id)); });
 });
 return {
-v: 1,
-songs: songs.map(function(s){
-return { title: s.title, artist: s.artist || "", type: s.type, url: s.type === "local"? "": (s.url || "")};
-}),
-comments: comments.map(function(c){
-return { song: songIndex[c.songId], time: c.time, name: c.name, text: c.text,
-parent: c.parentId == null? null: commentIndex[c.parentId]};
-}),
+v: 2,
+savedAt: new Date().toISOString(),
+songs: songs.map(v2SongEntity),
 loops: loopData,
-practiceLists: practiceLists.map(function(l){
-return { name: l.name, items: l.items.map(function(it){
-var sec = (loopSections[it.songId] || []).filter(function(x){ return x.id === it.loopId;})[0];
-var si = songIndex[it.songId];
-if (!sec || si == null) return null;
-return { song: si, name: sec.name, a: sec.a, b: sec.b };
-}).filter(function(x){ return !!x;}) };
-}),
-songLists: songLists.map(function(l){
-return { name: l.name, songs: l.songIds.map(function(id){ return songIndex[id];}).filter(function(x){ return x != null;}) };
-})
+comments: comments.map(v2CommentEntity),
+practiceLists: practiceLists.map(v2PracticeListEntity),
+songLists: songLists.map(v2SongListEntity),
+currentSongId: currentSong? currentSong.id: null,
+initialSetlistId: initialSetlistIdNow(),
+initialListSeeded: initialListSeeded
 };
 }
 $("exportBtn").addEventListener("click", function(){
@@ -6211,8 +6602,19 @@ navigator.clipboard.writeText(text).then(function(){ toast("コピーしまし�
 });
 
 /* ---------- Import (read back an exported text) ---------- */
-function makeSongFromImport(imp){
-var s = { id: nextId(), title: imp.title || "無題", artist: imp.artist || "", type: imp.type || "audio", url: imp.url || ""};
+/* makeSongFromImport / ensureSong / ensureLoop / ensureComment take
+   an optional adopt {id, createdAt, createdAtEstimated} (Phase 2):
+   when present, a newly created entity takes the adopted id and
+   timestamp pair instead of minting / stamping its own — that is
+   how restoreLocalV2 and the v2 import keep persisted ids stable.
+   An adopt without an id (the v1 import routes) still mints a fresh
+   UUID but keeps the adopted (estimated) timestamps. Without adopt,
+   creation is native: a fresh UUID and a real creation time — except
+   loops on sample songs, which get the deterministic catalogue id
+   migrateV1toV2 would derive, with the sample timestamp pair. */
+function makeSongFromImport(imp, adopt){
+var s = { id: adopt && adopt.id? adopt.id: mintId("sng_"), title: imp.title || "無題", artist: imp.artist || "", type: imp.type || "audio", url: imp.url || "",
+createdAt: adopt? (adopt.createdAt != null? adopt.createdAt: null): new Date().toISOString(), createdAtEstimated: adopt? !!adopt.createdAtEstimated: false };
 if (s.type === "youtube"){
 s.videoId = ytId(s.url);
 if (!s.videoId) return null;
@@ -6227,7 +6629,7 @@ s.type = "audio"; s.playUrl = s.url;
 }
 return s;
 }
-function ensureSong(imp, stats){
+function ensureSong(imp, stats, adopt){
 var found = null;
 if (imp.url){
 found = songs.filter(function(s){ return s.type !== "local" && s.url === imp.url;})[0] || null;
@@ -6236,26 +6638,72 @@ if (!found && imp.title){
 found = songs.filter(function(s){ return s.title === imp.title && s.type === imp.type;})[0] || null;
 }
 if (found) return found;
-var s = makeSongFromImport(imp);
+var s = makeSongFromImport(imp, adopt);
 if (!s) { stats.skippedSongs++; return null;}
 songs.push(s); stats.addedSongs++;
 return s;
 }
-function ensureLoop(songId, name, a, b, stats, note, speedVal){
+function ensureLoop(songId, name, a, b, stats, note, speedVal, adopt){
 if (a == null || b == null || isNaN(a) || isNaN(b) || b <= a) return;
 var secs = sectionsOf(songId);
-var dup = secs.some(function(x){ return x.name === name && Math.abs(x.a - a) < 0.005 && Math.abs(x.b - b) < 0.005;});
-if (dup) { stats.skipped++; return;}
-secs.push({ id: nextId(), name: name || ("ループ" + (secs.length + 1)), a: Math.round(a*100)/100, b: Math.round(b*100)/100,
-note: note || "", speed: (speedVal != null && !isNaN(speedVal))? clampSpeed(speedVal): null});
-stats.addedLoops++;
+if (adopt && adopt.id){
+var byId = secs.filter(function(x){ return x.id === adopt.id; })[0];
+if (byId) return byId;
 }
-function ensureComment(songId, time, name, text, parentId, stats){
+var dup = secs.filter(function(x){ return x.name === name && Math.abs(x.a - a) < 0.005 && Math.abs(x.b - b) < 0.005 && (x.speed != null? x.speed: null) === ((speedVal != null && !isNaN(speedVal))? clampSpeed(speedVal): null);})[0];
+if (dup) {
+stats.skipped++;
+/* A pre-built catalogue loop (sample song) takes the payload's id
+   and timestamps — payload wins, so references keep resolving. */
+var dupSong = findSongById(songId);
+if (adopt && adopt.id && dupSong && dupSong.sample){
+dup.id = adopt.id;
+dup.createdAt = adopt.createdAt != null? adopt.createdAt: null;
+dup.createdAtEstimated = !!adopt.createdAtEstimated;
+}
+return dup;
+}
+var ra = Math.round(a*100)/100, rb = Math.round(b*100)/100;
+var effName = name || ("ループ" + (secs.length + 1));
+var id, stamp;
+var host = findSongById(songId);
+if (adopt){
+stamp = { createdAt: adopt.createdAt != null? adopt.createdAt: null, createdAtEstimated: !!adopt.createdAtEstimated };
+if (adopt.id) id = adopt.id;
+else if (host && host.sample) id = "lop_" + v2Hash53("loop\n" + songId + "\n" + effName + "\n" + ra + "\n" + rb);
+else id = mintId("lop_");
+}
+else if (host && host.sample){
+id = "lop_" + v2Hash53("loop\n" + songId + "\n" + effName + "\n" + ra + "\n" + rb);
+stamp = sampleStamp();
+} else { id = mintId("lop_"); stamp = nativeStamp(); }
+var sec = { id: id, name: effName, a: ra, b: rb,
+note: note || "", speed: (speedVal != null && !isNaN(speedVal))? clampSpeed(speedVal): null,
+createdAt: stamp.createdAt, createdAtEstimated: stamp.createdAtEstimated };
+secs.push(sec);
+stats.addedLoops++;
+return sec;
+}
+function ensureComment(songId, time, name, text, parentId, stats, adopt){
+if (adopt && adopt.id){
+var byId = comments.filter(function(c){ return c.id === adopt.id && c.songId === songId; })[0];
+if (byId) return byId;
+}
 var dup = comments.filter(function(c){
 return c.songId === songId && c.time === time && c.name === name && c.text === text && c.parentId === parentId;
 })[0];
-if (dup) { stats.skipped++; return dup;}
-var c = { id: nextId(), songId: songId, time: time, name: name || "名無し", text: text, parentId: parentId};
+if (dup) {
+stats.skipped++;
+var dupSong = findSongById(songId);
+if (adopt && adopt.id && dupSong && dupSong.sample){
+dup.id = adopt.id;
+dup.createdAt = adopt.createdAt != null? adopt.createdAt: null;
+dup.createdAtEstimated = !!adopt.createdAtEstimated;
+}
+return dup;
+}
+var c = { id: adopt && adopt.id? adopt.id: mintId("cmt_"), songId: songId, time: time, name: name || "名無し", text: text, parentId: parentId,
+createdAt: adopt? (adopt.createdAt != null? adopt.createdAt: null): new Date().toISOString(), createdAtEstimated: adopt? !!adopt.createdAtEstimated: false };
 comments.push(c); stats.addedComments++;
 return c;
 }
@@ -6271,14 +6719,43 @@ toast("読み込みました：曲" + stats.addedSongs + "件・コメント" + 
 function newImportStats(){ return { addedSongs:0, addedComments:0, addedLoops:0, skipped:0, skippedSongs:0};}
 function importFromData(data){
 if (!data || !Array.isArray(data.songs)) return false;
+if (data.v === 2) return importFromDataV2(data);
+/* Saved-data v1 (the localStorage shape) vs. v1 export: both carry
+   v:1, but only saved data references songs as objects
+   ({ u: user index } / { s: sample URL }); a v1 export uses plain
+   numeric indices. If any song reference found is in the object
+   shape, this payload is saved data: run it through the same
+   migrateV1toV2() the startup migration uses, then merge it as v2. */
+function isV1SavedRef(ref){
+return !!ref && typeof ref === "object" && ("u" in ref || "s" in ref);
+}
+function isV1SavedData(d){
+if (d.v !== 1) return false;
+if (isV1SavedRef(d.currentSong)) return true;
+if (Array.isArray(d.loops) && d.loops.some(function(l){ return l && isV1SavedRef(l.song); })) return true;
+if (Array.isArray(d.comments) && d.comments.some(function(c){ return c && isV1SavedRef(c.song); })) return true;
+if (Array.isArray(d.practiceLists) && d.practiceLists.some(function(pl){
+return pl && Array.isArray(pl.items) && pl.items.some(function(it){ return it && isV1SavedRef(it.song); });
+})) return true;
+if (Array.isArray(d.songLists) && d.songLists.some(function(sl){
+return sl && Array.isArray(sl.songs) && sl.songs.some(function(si){ return isV1SavedRef(si); });
+})) return true;
+return false;
+}
+if (isV1SavedData(data)) return importFromDataV2(migrateV1toV2(data));
+/* v1 JSON export route: the existing index-based compatibility
+   path, producing v2 entities — fresh UUIDs, and the estimated
+   timestamp pair (a v1 export carries no creation times and no
+   savedAt to estimate from, so createdAt is null + estimated). */
 var stats = newImportStats();
+var v1Adopt = { createdAt: null, createdAtEstimated: true };
 var songMap = {};
 data.songs.forEach(function(imp, i){
-var s = ensureSong(imp, stats);
+var s = ensureSong(imp, stats, v1Adopt);
 if (s) songMap[i] = s.id;
 });
 (data.loops || []).forEach(function(l){
-if (songMap[l.song] != null) ensureLoop(songMap[l.song], l.name, l.a, l.b, stats, l.note, l.speed);
+if (songMap[l.song] != null) ensureLoop(songMap[l.song], l.name, l.a, l.b, stats, l.note, l.speed, v1Adopt);
 });
 (data.practiceLists || []).forEach(function(pl){
 var items = [];
@@ -6290,21 +6767,197 @@ if (sec && !items.some(function(y){ return y.songId === sid && y.loopId === sec.
 });
 if (!items.length) return;
 var dupPl = practiceLists.some(function(l){ return l.name === (pl.name || "保存ループリスト") && l.items.length === items.length && l.items.every(function(y, i){ return items[i] && y.songId === items[i].songId && y.loopId === items[i].loopId;});});
-if (!dupPl) practiceLists.push({ id: nextId(), name: pl.name || "保存ループリスト", items: items });
+if (!dupPl) practiceLists.push({ id: mintId("lps_"), name: pl.name || "保存ループリスト", items: items, createdAt: null, createdAtEstimated: true });
 });
 (data.songLists || []).forEach(function(sl){
 var ids = [];
 (sl.songs || []).forEach(function(si){ if (songMap[si] != null && ids.indexOf(songMap[si]) < 0) ids.push(songMap[si]); });
 if (!ids.length) return;
 var dupSl = songLists.some(function(l){ return l.name === (sl.name || "曲リスト") && l.songIds.length === ids.length && l.songIds.every(function(y, i){ return y === ids[i];});});
-if (!dupSl) songLists.push({ id: nextId(), name: sl.name || "曲リスト", songIds: ids });
+if (!dupSl) songLists.push({ id: mintId("stl_"), name: sl.name || "曲リスト", songIds: ids, createdAt: null, createdAtEstimated: true });
 });
 var commentMap = {};
 (data.comments || []).forEach(function(c, i){
 if (songMap[c.song] == null) return;
 var parentId = (c.parent != null && commentMap[c.parent] != null)? commentMap[c.parent]: null;
-var created = ensureComment(songMap[c.song], c.time == null? null: c.time, c.name, c.text, parentId, stats);
+var created = ensureComment(songMap[c.song], c.time == null? null: c.time, c.name, c.text, parentId, stats, v1Adopt);
 if (created) commentMap[i] = created.id;
+});
+finishImport(stats);
+return true;
+}
+/* v2 JSON import (Phase 2): ids are preserved, and every reference
+   is resolved through id maps built as entities are merged in.
+   Duplicate / collision rules (content comparison excludes
+   savedAt, createdAt and createdAtEstimated):
+     same id + same content      -> reuse the existing entity
+     same id + different content -> the incoming entity gets a
+                                    fresh UUID and ALL of its
+                                    references are remapped
+     different id + same content -> duplicate: reuse the existing
+                                    entity (songs by URL / name,
+                                    loops by song + name + interval,
+                                    setlists by name)
+   currentSongId / initialSetlistId in the imported payload are
+   ignored: an import never changes the user's current song or
+   initial setlist. Import stays a merge, and importing the same
+   file twice adds no duplicates. */
+function importFromDataV2(data){
+if (!validateV2(data).ok) return false;
+var stats = newImportStats();
+function songContentEq(live, ent){
+if ((live.title || "") !== (ent.title || "") || (live.artist || "") !== (ent.artist || "") ||
+live.type !== ent.type || !!live.sample !== !!ent.sample) return false;
+/* A local song's payload url is always "" (the file itself is
+   never stored), so locals compare on title / artist / type. */
+if (live.type === "local") return true;
+return (live.url || "") === (ent.url || "");
+}
+function createImportedSong(ent, id){
+var s = makeSongFromImport(ent, { id: id, createdAt: ent.createdAt != null? ent.createdAt: null, createdAtEstimated: !!ent.createdAtEstimated });
+if (!s){ stats.skippedSongs++; return null; }
+if (ent.sample) s.sample = true;
+songs.push(s); stats.addedSongs++;
+return s;
+}
+var songIdMap = {}; // incoming song id -> live song id
+(data.songs || []).forEach(function(ent){
+if (!ent || !ent.id) return;
+/* Migrated sample stubs carry no title/artist (v1 saved data has no catalogue titles), so content comparison against the live catalogue entry would always fail. Match sample songs by URL first, like restoreLocalV2 does. */
+if (ent.sample && ent.url){
+var liveSample = songs.filter(function(s){ return s.sample && s.url === ent.url; })[0] || null;
+if (liveSample){ songIdMap[ent.id] = liveSample.id; return; }
+}
+var byId = findSongById(ent.id);
+if (byId){
+if (songContentEq(byId, ent)){ songIdMap[ent.id] = byId.id; return; }
+var ns = createImportedSong(ent, mintId("sng_"));
+if (ns) songIdMap[ent.id] = ns.id;
+return;
+}
+var dup = null;
+if (ent.url) dup = songs.filter(function(s){ return s.type !== "local" && s.url === ent.url; })[0] || null;
+if (!dup && ent.title) dup = songs.filter(function(s){ return s.title === ent.title && s.type === ent.type; })[0] || null;
+if (dup){ songIdMap[ent.id] = dup.id; return; }
+var cs = createImportedSong(ent, ent.id);
+if (cs) songIdMap[ent.id] = cs.id;
+});
+function loopContentEq(live, ent){
+return live.name === (ent.name || "") && Math.abs(live.a - ent.a) < 0.005 && Math.abs(live.b - ent.b) < 0.005 &&
+(live.note || "") === (ent.note || "") &&
+((live.speed != null? live.speed: null) === (ent.speed != null? ent.speed: null));
+}
+var loopIdMap = {}; // incoming loop id -> live loop id
+function findLiveLoopAnywhere(id){
+var found = null;
+Object.keys(loopSections).forEach(function(sid){
+if (found) return;
+(loopSections[sid] || []).forEach(function(x){ if (x.id === id) found = { sec: x, songId: sid }; });
+});
+return found;
+}
+function pushImportedLoop(l, liveSongId, id){
+var secs = sectionsOf(liveSongId);
+var sec = { id: id, name: l.name || "", a: Math.round(l.a*100)/100, b: Math.round(l.b*100)/100, note: l.note || "", speed: l.speed != null? l.speed: null,
+createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated };
+secs.push(sec); stats.addedLoops++;
+return sec;
+}
+(data.loops || []).forEach(function(l){
+if (!l || !l.id) return;
+var liveSongId = songIdMap[l.songId];
+if (liveSongId == null) return;
+var secs = sectionsOf(liveSongId);
+/* Loop ids are unique across ALL songs: an incoming id that
+   already lives on a different song is a collision (its content —
+   the owning song — differs), never a reuse. */
+var anywhere = findLiveLoopAnywhere(l.id);
+if (anywhere && anywhere.songId === liveSongId){
+if (loopContentEq(anywhere.sec, l)){ loopIdMap[l.id] = anywhere.sec.id; return; }
+loopIdMap[l.id] = pushImportedLoop(l, liveSongId, mintId("lop_")).id;
+return;
+}
+if (anywhere){
+loopIdMap[l.id] = pushImportedLoop(l, liveSongId, mintId("lop_")).id;
+return;
+}
+var dup = secs.filter(function(x){ return x.name === l.name && Math.abs(x.a - l.a) < 0.005 && Math.abs(x.b - l.b) < 0.005 && (x.speed != null? x.speed: null) === (l.speed != null? l.speed: null); })[0];
+if (dup){ loopIdMap[l.id] = dup.id; return; }
+ensureLoop(liveSongId, l.name, l.a, l.b, stats, l.note, l.speed, { id: l.id, createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated });
+var created = secs.filter(function(x){ return x.id === l.id; })[0];
+if (created) loopIdMap[l.id] = created.id;
+});
+var commentIdMap = {}; // incoming comment id -> live comment id
+var pendingCommentParents = [];
+function pushImportedComment(c, liveSongId, parentLiveId, id){
+var nc = { id: id, songId: liveSongId, time: c.time == null? null: c.time, name: c.name || "名無し", text: c.text || "", parentId: parentLiveId,
+createdAt: c.createdAt != null? c.createdAt: null, createdAtEstimated: !!c.createdAtEstimated };
+comments.push(nc); stats.addedComments++;
+return nc;
+}
+(data.comments || []).forEach(function(c){
+if (!c || !c.id) return;
+var liveSongId = songIdMap[c.songId];
+if (liveSongId == null) return;
+var parentLiveId = null, parentPending = false;
+if (c.parentId != null){
+if (commentIdMap[c.parentId] != null) parentLiveId = commentIdMap[c.parentId];
+else parentPending = true;
+}
+var target = null;
+var byId = comments.filter(function(x){ return x.id === c.id; })[0];
+if (byId && byId.songId === liveSongId && byId.time === (c.time == null? null: c.time) && byId.name === c.name && byId.text === c.text &&
+(c.parentId == null? byId.parentId == null: (parentPending || byId.parentId === parentLiveId))){
+target = byId;
+} else if (byId){
+target = pushImportedComment(c, liveSongId, parentLiveId, mintId("cmt_"));
+} else {
+var dup = parentPending? null: comments.filter(function(x){
+return x.songId === liveSongId && x.time === (c.time == null? null: c.time) && x.name === c.name && x.text === c.text && x.parentId === parentLiveId;
+})[0];
+if (dup) target = dup;
+else target = pushImportedComment(c, liveSongId, parentLiveId, c.id);
+}
+if (target){
+commentIdMap[c.id] = target.id;
+if (parentPending) pendingCommentParents.push({ live: target, parentId: c.parentId });
+}
+});
+pendingCommentParents.forEach(function(p){ if (commentIdMap[p.parentId] != null) p.live.parentId = commentIdMap[p.parentId]; });
+(data.practiceLists || []).forEach(function(pl){
+if (!pl || !pl.id) return;
+var items = [];
+(pl.items || []).forEach(function(it){
+if (!it) return;
+var lsid = songIdMap[it.songId], llid = loopIdMap[it.loopId];
+if (lsid != null && llid != null && !items.some(function(y){ return y.songId === lsid && y.loopId === llid; })) items.push({ songId: lsid, loopId: llid });
+});
+var byId = practiceLists.filter(function(l){ return l.id === pl.id; })[0];
+if (byId){
+var same = byId.name === (pl.name || "") && byId.items.length === items.length &&
+byId.items.every(function(y, i){ return items[i] && y.songId === items[i].songId && y.loopId === items[i].loopId; });
+if (same) return;
+practiceLists.push({ id: mintId("lps_"), name: pl.name || "保存ループリスト", items: items, createdAt: pl.createdAt != null? pl.createdAt: null, createdAtEstimated: !!pl.createdAtEstimated });
+return;
+}
+var dupPl = practiceLists.some(function(l){ return l.name === (pl.name || "保存ループリスト") && l.items.length === items.length && l.items.every(function(y, i){ return items[i] && y.songId === items[i].songId && y.loopId === items[i].loopId; }); });
+if (dupPl) return;
+practiceLists.push({ id: pl.id, name: pl.name || "保存ループリスト", items: items, createdAt: pl.createdAt != null? pl.createdAt: null, createdAtEstimated: !!pl.createdAtEstimated });
+});
+(data.songLists || []).forEach(function(sl){
+if (!sl || !sl.id) return;
+var ids = [];
+(sl.songIds || []).forEach(function(sid){ var m = songIdMap[sid]; if (m != null && ids.indexOf(m) < 0) ids.push(m); });
+var byId = songLists.filter(function(l){ return l.id === sl.id; })[0];
+if (byId){
+var same = byId.name === (sl.name || "") && byId.songIds.length === ids.length &&
+byId.songIds.every(function(y, i){ return y === ids[i]; });
+if (same) return;
+songLists.push({ id: mintId("stl_"), name: sl.name || "曲リスト", songIds: ids, createdAt: sl.createdAt != null? sl.createdAt: null, createdAtEstimated: !!sl.createdAtEstimated });
+return;
+}
+if (songLists.some(function(l){ return l.name === (sl.name || "曲リスト"); })) return;
+songLists.push({ id: sl.id, name: sl.name || "曲リスト", songIds: ids, createdAt: sl.createdAt != null? sl.createdAt: null, createdAtEstimated: !!sl.createdAtEstimated });
 });
 finishImport(stats);
 return true;
@@ -6680,8 +7333,8 @@ document.addEventListener("click", function(e){
 var t = (e.target && e.target.closest)? e.target.closest('[data-act="open-setlist"]'): null;
 if (!t) return;
 e.preventDefault();
-var lid = parseInt(t.getAttribute("data-list"), 10);
-if (!isNaN(lid) && typeof expandedSetlistId !== "undefined") expandedSetlistId = lid;
+var lid = t.getAttribute("data-list");
+if (lid && typeof expandedSetlistId !== "undefined") expandedSetlistId = lid;
 if (typeof gotoSetlist === "function") gotoSetlist();
 });
 /* Tapping the previous / next song named in the setlist info bar
@@ -6791,22 +7444,28 @@ renderMgmtRows();
 }
 /* --- Per-practice-list share export (same DATA format as the full export) --- */
 function buildPracticeListData(list){
-var songOrder = [], songIndex = {};
+var songOrder = [], seenSongs = {};
 list.items.forEach(function(it){
 var song = findSongById(it.songId);
-if (song && songIndex[it.songId] == null){ songIndex[it.songId] = songOrder.length; songOrder.push(song); }
+if (song && !seenSongs[it.songId]){ seenSongs[it.songId] = true; songOrder.push(song); }
 });
 var loops = [], plItems = [];
 list.items.forEach(function(it){
 var sec = findSection(it.songId, it.loopId);
-if (!sec || songIndex[it.songId] == null) return;
-loops.push({ song: songIndex[it.songId], name: sec.name, a: sec.a, b: sec.b, note: sec.note || "", speed: sec.speed != null? sec.speed: null });
-plItems.push({ song: songIndex[it.songId], name: sec.name, a: sec.a, b: sec.b });
+var song = findSongById(it.songId);
+if (!sec || !song) return;
+loops.push(v2LoopEntity(sec, song.id));
+plItems.push({ songId: song.id, loopId: sec.id });
 });
-return { v: 1,
-songs: songOrder.map(function(s){ return { title: s.title, artist: s.artist || "", type: s.type, url: s.type === "local"? "": (s.url || "") }; }),
-comments: [], loops: loops,
-practiceLists: [{ name: list.name, items: plItems }], songLists: [] };
+/* v2 since Phase 2: only the referenced songs and loops, as full
+   v2 entities, so the v2 import restores the set with its ids and
+   reference relationships intact. */
+return { v: 2,
+savedAt: new Date().toISOString(),
+songs: songOrder.map(v2SongEntity),
+loops: loops, comments: [],
+practiceLists: [{ id: list.id, name: list.name, items: plItems, createdAt: list.createdAt != null? list.createdAt: null, createdAtEstimated: !!list.createdAtEstimated }],
+songLists: [] };
 }
 function downloadPracticeList(list){
 cleanupListRefs();
@@ -7334,9 +7993,11 @@ $("mgmtBody").addEventListener("click", function(e){
 var btn = e.target && e.target.closest? e.target.closest("[data-act]"): null;
 if (!btn) return;
 var act = btn.getAttribute("data-act");
-var songId = parseInt(btn.getAttribute("data-song"), 10);
-var loopId = parseInt(btn.getAttribute("data-loop"), 10);
-var listId = parseInt(btn.getAttribute("data-list"), 10);
+/* Entity ids are opaque strings since Phase 2 — only data-idx is
+   a number (an array position). */
+var songId = btn.getAttribute("data-song");
+var loopId = btn.getAttribute("data-loop");
+var listId = btn.getAttribute("data-list");
 var idx = parseInt(btn.getAttribute("data-idx"), 10);
 var card = btn.closest? btn.closest(".mgmt-list-card"): null;
 var row = btn.closest? btn.closest(".mgmt-row"): null;
@@ -7387,7 +8048,8 @@ else if (act === "pl-create"){
 var inp = $("newPracticeName");
 var nm = inp? inp.value.trim(): "";
 if (!nm){ toast("ループセットの名前を入れてください"); if (inp) inp.focus(); return; }
-var nl = { id: nextId(), name: nm, items: [] };
+var plst = nativeStamp();
+var nl = { id: mintId("lps_"), name: nm, items: [], createdAt: plst.createdAt, createdAtEstimated: plst.createdAtEstimated };
 practiceLists.push(nl); expandedPracticeId = nl.id;
 saveLocal(); renderMgmt();
 toast("ループセット「" + nm + "」を作りました");
@@ -7398,7 +8060,8 @@ if (!pname) return;
 /* Same duplicate-skip idea as imports: a set with this name already
    exists, so create nothing and just say so. */
 if (practiceLists.some(function(l){ return l.name === pname; })){ toast("ループセット「" + pname + "」はすでにあります"); return; }
-var pset = { id: nextId(), name: pname, items: [] };
+var psst = nativeStamp();
+var pset = { id: mintId("lps_"), name: pname, items: [], createdAt: psst.createdAt, createdAtEstimated: psst.createdAtEstimated };
 practiceLists.push(pset); expandedPracticeId = pset.id;
 saveLocal(); renderMgmt();
 toast("ループセット「" + pname + "」を作りました");
@@ -7425,7 +8088,7 @@ else if (act === "pl-add"){
 var asel = card? card.querySelector(".pl-add-select"): null;
 if (!plist || !asel) return;
 var parts = String(asel.value).split(":");
-addLoopToPracticeList(plist.id, parseInt(parts[0], 10), parseInt(parts[1], 10));
+addLoopToPracticeList(plist.id, parts[0], parts[1]);
 }
 else if (act === "pl-item-up"){ if (plist){ swapItems(plist.items, idx, idx - 1); saveLocal(); renderMgmtRows(); } }
 else if (act === "pl-item-down"){ if (plist){ swapItems(plist.items, idx, idx + 1); saveLocal(); renderMgmtRows(); } }
@@ -7437,7 +8100,8 @@ else if (act === "sl-create"){
 var sinp = $("newSetlistName");
 var snm = sinp? sinp.value.trim(): "";
 if (!snm){ toast("セットリストの名前を入れてください"); if (sinp) sinp.focus(); return; }
-var nsl = { id: nextId(), name: snm, songIds: [] };
+var slst = nativeStamp();
+var nsl = { id: mintId("stl_"), name: snm, songIds: [], createdAt: slst.createdAt, createdAtEstimated: slst.createdAtEstimated };
 songLists.push(nsl); expandedSetlistId = nsl.id;
 saveLocal(); renderMgmt();
 toast("セットリスト「" + snm + "」を作りました");
@@ -7454,7 +8118,8 @@ var tmpl = null;
 g.templates.forEach(function(t){ if (t.name === sname) tmpl = t; });
 });
 var tplIds = tmpl? resolveTemplateSongIds(tmpl.songs || []): [];
-var tsl = { id: nextId(), name: sname, songIds: tplIds };
+var tsst = nativeStamp();
+var tsl = { id: mintId("stl_"), name: sname, songIds: tplIds, createdAt: tsst.createdAt, createdAtEstimated: tsst.createdAtEstimated };
 songLists.push(tsl); expandedSetlistId = tsl.id;
 saveLocal(); renderMgmt();
 if (tplIds.length) toast("セットリスト「" + sname + "」を作りました（" + tplIds.length + "曲入り）");
@@ -7517,7 +8182,7 @@ var turnOn = act === "sl-add-all";
 if (!slAddChecked[listId]) slAddChecked[listId] = {};
 card.querySelectorAll(".sl-add-check").forEach(function(cb){
 cb.checked = turnOn;
-var cv = parseInt(cb.value, 10);
+var cv = cb.value;
 if (turnOn) slAddChecked[listId][cv] = true; else delete slAddChecked[listId][cv];
 });
 updateSlAddBtn(btn);
@@ -7525,7 +8190,7 @@ updateSlAddBtn(btn);
 else if (act === "sl-add"){
 if (!slist || !card) return;
 var pickedIds = [];
-card.querySelectorAll(".sl-add-check:checked").forEach(function(cb){ pickedIds.push(parseInt(cb.value, 10)); });
+card.querySelectorAll(".sl-add-check:checked").forEach(function(cb){ pickedIds.push(cb.value); });
 if (!pickedIds.length){ toast("追加する曲を選んでください"); return; }
 var addedCount = 0;
 pickedIds.forEach(function(pid){
@@ -7765,8 +8430,8 @@ mgmtLoopSongFilter = e.target.value || "";
 renderMgmtRows();
 }
 else if (e.target.classList && e.target.classList.contains("sl-add-check")){
-var cbl = parseInt(e.target.getAttribute("data-list"), 10);
-var cbs = parseInt(e.target.value, 10);
+var cbl = e.target.getAttribute("data-list");
+var cbs = e.target.value;
 if (!slAddChecked[cbl]) slAddChecked[cbl] = {};
 if (e.target.checked) slAddChecked[cbl][cbs] = true; else delete slAddChecked[cbl][cbs];
 updateSlAddBtn(e.target);
@@ -7956,12 +8621,16 @@ b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); })
    between sites. Local MP3 files themselves cannot be stored;
    only their title info is kept, and the file must be re-added
    before the song can play again.
-   Phase 1 of the v2 data contract (Issue #3) adds READ support
+   Phase 1 of the v2 data contract (Issue #3) added READ support
    for version 2 payloads (restoreLocalV2) plus the pure
-   migrateV1toV2 migration further below; nothing writes v2 yet —
-   buildLocalData still produces version 1, and page load never
-   migrates the stored payload. */
-var LS_KEY = Persistence.key; // same key as always ("looper-friends-state-v1"), now owned by the adapter
+   migrateV1toV2 migration further below. Phase 2 (Issue #5) makes
+   v2 the only written format: buildLocalDataV2 is the active
+   writer, every save goes to the v2 key through PersistenceV2,
+   and the startup migration at the top of this script has already
+   backed up and converted any legacy v1 payload before this
+   section runs. buildLocalData (the v1 writer) is retained for
+   reference / rollback only. */
+var LS_KEY = Persistence.key; // the LEGACY v1 key ("looper-friends-state-v1") — read only by the startup migration; all saves use PersistenceV2
 var lsRestored = false, lsSaveTimer = null;
 var initialListSeeded = false; // 「曲リスト」setlist seeded (see seedInitialSetlist)
 var restoredCurrentSong = null, restoredSpeed = null, restoredCaptureSec = null, restoredSpeedPresets = null;
@@ -7969,6 +8638,12 @@ function songRefOf(song, userIndex){
 if (song.sample) return { s: song.url };
 return { u: userIndex[song.id] };
 }
+/* buildLocalData — the VERSION 1 writer, retained for reference /
+   rollback only. Since Phase 2 (Issue #5) it is no longer called
+   from any save path: buildLocalDataV2 below is the active writer.
+   Its dormant handling assumes the old v1-shaped dormant storage;
+   dormant storage is v2-shaped now, so this function must not be
+   wired back into a save path without rework. */
 function buildLocalData(){
 var userSongs = songs.filter(function(s){ return !s.sample;});
 var userIndex = {};
@@ -8055,10 +8730,96 @@ initialListSeeded: initialListSeeded,
 initialSetlistName: initialSetlistName
 };
 }
+/* buildLocalDataV2 — the active writer (Phase 2, Issue #5).
+   Produces the Phase 1 v2 contract from live state: every entity
+   with its id / createdAt / createdAtEstimated, every reference by
+   id. Settings fields are identical to buildLocalData's, except
+   initialSetlistName is replaced by initialSetlistId. Dormant
+   entries merge in exactly as the v1 writer merged them, except
+   they are v2-shaped now: dormant loops / comments are appended as
+   v2 entities, dormant practice / song-list entries join the live
+   list of the same name or are synthesized with deterministic ids
+   derived from name + content, and dormant sample songs are
+   emitted from dormantSongs. The payload is validated with
+   validateV2 before it is returned; on failure this returns null
+   (and logs), and the caller must not write anything. */
+function buildLocalDataV2(){
+var builtSongs = songs.map(v2SongEntity);
+Object.keys(dormantSongs).forEach(function(id){
+if (!songs.some(function(s){ return s.id === id; })){
+var ent = dormantSongs[id];
+builtSongs.push({ id: ent.id, title: ent.title || "", artist: ent.artist || "", type: ent.type || "", url: ent.url || "", sample: true,
+createdAt: ent.createdAt != null? ent.createdAt: null, createdAtEstimated: !!ent.createdAtEstimated });
+}
+});
+var builtLoops = [];
+Object.keys(loopSections).forEach(function(sid){
+var song = findSongById(sid);
+if (!song) return;
+(loopSections[sid] || []).forEach(function(sec){ builtLoops.push(v2LoopEntity(sec, song.id)); });
+});
+dormantLoops.forEach(function(l){
+builtLoops.push({ id: l.id, songId: l.songId, name: l.name || "", a: l.a, b: l.b, note: l.note || "", speed: l.speed != null? l.speed: null,
+createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated });
+});
+var builtComments = comments.map(v2CommentEntity);
+dormantComments.forEach(function(d){ builtComments.push(v2CommentEntity(d.raw)); });
+var builtPractice = practiceLists.map(v2PracticeListEntity);
+Object.keys(dormantPractice).forEach(function(name){
+var ex = builtPractice.filter(function(l){ return l.name === name; })[0];
+if (ex) ex.items = ex.items.concat(dormantPractice[name].map(function(it){ return { songId: it.songId, loopId: it.loopId }; }));
+else builtPractice.push({ id: detLoopSetId(name, dormantPractice[name]), name: name,
+items: dormantPractice[name].map(function(it){ return { songId: it.songId, loopId: it.loopId }; }), createdAt: null, createdAtEstimated: true });
+});
+var builtSongLists = songLists.map(v2SongListEntity);
+Object.keys(dormantSongLists).forEach(function(name){
+var ex2 = builtSongLists.filter(function(l){ return l.name === name; })[0];
+if (ex2) ex2.songIds = ex2.songIds.concat(dormantSongLists[name]);
+else builtSongLists.push({ id: detSetlistId(name, dormantSongLists[name]), name: name, songIds: dormantSongLists[name].slice(), createdAt: null, createdAtEstimated: true });
+});
+var data = {
+v: 2,
+savedAt: new Date().toISOString(),
+lang: LANG,
+sampleAutoLoad: sampleAutoLoad,
+songs: builtSongs,
+loops: builtLoops,
+comments: builtComments,
+currentSongId: currentSong? currentSong.id: null,
+speed: speed,
+captureSec: captureSec,
+speedPresets: SPEED_PRESETS.slice(),
+jumpSec: jumpSec,
+holdMinSec: holdMinSec,
+adjSteps: adjSteps.slice(),
+endPreviewSec: endPreviewSec,
+sampleShuffleOnLoad: sampleShuffleOnLoad,
+loopSortOrder: loopSortOrder,
+autoSave: autoSave,
+confirmDelete: confirmDelete,
+timeInputEnabled: timeInputEnabled,
+edgeSide: edgeSide,
+captureSide: captureSide,
+setPanelShowMode: setPanelShowMode,
+ytcSource: ytcSource,
+practiceLists: builtPractice,
+songLists: builtSongLists,
+initialListSeeded: initialListSeeded,
+initialSetlistId: initialSetlistIdNow()
+};
+var chk = validateV2(data);
+if (!chk.ok){
+if (typeof console !== "undefined" && console.error) console.error("buildLocalDataV2: payload failed validation; not saving.", chk.errors);
+return null;
+}
+return data;
+}
 function writeLocal(force){
-if (!lsRestored) return;
+if (startupHalted || !lsRestored) return;
 if (!autoSave && !force) return;
-Persistence.save(buildLocalData());
+var data = buildLocalDataV2();
+if (!data) return;
+PersistenceV2.save(data);
 }
 function saveLocal(){
 if (!lsRestored) return;
@@ -8077,15 +8838,8 @@ writeLocal(true);
 window.addEventListener("pagehide", function(){
 if (lsSaveTimer){ clearTimeout(lsSaveTimer); lsSaveTimer = null; writeLocal(); }
 });
-function resolveSongRef(ref, songMap){
-if (!ref) return null;
-if (ref.u != null) return songMap[ref.u] || null;
-if (ref.s) return songs.filter(function(s){ return s.sample && s.url === ref.s;})[0] || null;
-return null;
-}
-/* The saved-settings tail shared by both restore branches
-   (extracted verbatim from the v1 path for Issue #3 Phase 1;
-   behavior unchanged). */
+/* The saved-settings tail of restoreLocalV2 (extracted verbatim
+   from the v1 path for Issue #3 Phase 1; behavior unchanged). */
 function applySavedSettings(data){
 if (data.speed != null && !isNaN(data.speed)) restoredSpeed = clampSpeed(data.speed);
 if (data.captureSec != null && !isNaN(data.captureSec)) restoredCaptureSec = Math.round(Math.min(120, Math.max(1, parseFloat(data.captureSec))) * 10) / 10;
@@ -8109,20 +8863,25 @@ if (typeof data.initialSetlistName === "string") initialSetlistName = data.initi
 if (data.lang === "en" || data.lang === "ja") LANG = data.lang;
 }
 /* restoreLocalV2 — the version 2 branch of restoreLocal
-   (Issue #3, Phase 1). Resolves the v2 payload's id-based
-   references into the same live state the v1 branch builds, using
-   the same ensure* helpers, so the rest of the app cannot tell
-   which version was stored. Sample songs are matched to the live
-   samples by URL first, then by title + artist (the fallback for
-   a sample whose URL changed between app versions); references
-   to sample songs that are not loaded right now are converted
-   back into v1-shaped dormant payloads, so the (still v1) writer
-   keeps carrying them losslessly and they revive when the samples
-   return. This function never writes anything. */
+   (Issue #3, Phase 1; Phase 2, Issue #5). Resolves the v2 payload's
+   id-based references into live state, ADOPTING each payload
+   entity's id / createdAt / createdAtEstimated into the live
+   object (via the ensure* helpers' adopt parameter, and directly
+   for practice lists / setlists), so a later save writes the very
+   same ids back. Sample songs are matched to the live samples by
+   URL first, then by title + artist (the fallback for a sample
+   whose URL changed between app versions); when a payload sample
+   song matches a live one, the payload's id and timestamps win, so
+   loop / comment references keep resolving. References to sample
+   songs that are not loaded right now become V2-SHAPED dormant
+   entries (full v2 entities / id references), and the unloaded
+   sample songs themselves are kept whole in dormantSongs, so the
+   v2 writer carries them losslessly and they revive when the
+   samples return. This function never writes anything. */
 function restoreLocalV2(data){
 var stats = newImportStats();
 var songById = {};       // v2 song id -> live song (resolved entries only)
-var sampleUrlById = {};  // v2 song id -> sample URL, for sample songs not currently loaded
+var dormantSongIds = {}; // v2 song id -> true, for sample songs not currently loaded
 (data.songs || []).forEach(function(ent){
 if (!ent || ent.id == null) return;
 if (ent.sample){
@@ -8130,11 +8889,19 @@ var live = songs.filter(function(s){ return s.sample && ent.url && s.url === ent
 if (!live && (ent.title || ent.artist)){
 live = songs.filter(function(s){ return s.sample && s.title === (ent.title || "") && (s.artist || "") === (ent.artist || ""); })[0] || null;
 }
-if (live) songById[ent.id] = live;
-else sampleUrlById[ent.id] = ent.url || "";
+if (live){
+live.id = ent.id;
+live.createdAt = ent.createdAt != null? ent.createdAt: null;
+live.createdAtEstimated = !!ent.createdAtEstimated;
+songById[ent.id] = live;
+} else {
+dormantSongIds[ent.id] = true;
+dormantSongs[ent.id] = { id: ent.id, title: ent.title || "", artist: ent.artist || "", type: ent.type || "", url: ent.url || "", sample: true,
+createdAt: ent.createdAt != null? ent.createdAt: null, createdAtEstimated: !!ent.createdAtEstimated };
+}
 return;
 }
-var s = ensureSong(ent, stats);
+var s = ensureSong(ent, stats, { id: ent.id, createdAt: ent.createdAt != null? ent.createdAt: null, createdAtEstimated: !!ent.createdAtEstimated });
 if (s){
 songById[ent.id] = s;
 if (s.type === "local" && !s.objectUrl && String(s.artist || "").indexOf("再追加") < 0){
@@ -8143,33 +8910,29 @@ s.artist = (s.artist || "ローカルファイル") + "（再追加が必要）"
 }
 });
 function liveSong(songId){ return songId != null? (songById[songId] || null): null; }
-function dormantUrl(songId){ return (songId != null && sampleUrlById[songId] != null)? sampleUrlById[songId]: null; }
+function isDormantSong(songId){ return songId != null && !!dormantSongIds[songId]; }
 var loopById = {};
 (data.loops || []).forEach(function(l){ if (l && l.id != null) loopById[l.id] = l; });
 (data.loops || []).forEach(function(l){
 if (!l) return;
 var song = liveSong(l.songId);
-if (song) ensureLoop(song.id, l.name, l.a, l.b, stats, l.note, l.speed);
-else if (dormantUrl(l.songId) != null) dormantLoops.push({ song: { s: dormantUrl(l.songId) }, name: l.name, a: l.a, b: l.b, note: l.note || "", speed: l.speed != null? l.speed: null });
+if (song) ensureLoop(song.id, l.name, l.a, l.b, stats, l.note, l.speed, { id: l.id, createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated });
+else if (isDormantSong(l.songId)) dormantLoops.push({ id: l.id, songId: l.songId, name: l.name || "", a: l.a, b: l.b, note: l.note || "", speed: l.speed != null? l.speed: null, createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated });
 });
-var commentPosById = {};
-(data.comments || []).forEach(function(c, i){ if (c && c.id != null) commentPosById[c.id] = i; });
 var commentById = {};    // v2 comment id -> live comment object
-var commentIndexMap = {}; // saved comment index -> live comment id (same contract as the v1 branch)
+var commentIndexMap = {}; // saved comment index -> live comment id
 var pendingParents = [];
 (data.comments || []).forEach(function(c, i){
 if (!c) return;
 var song = liveSong(c.songId);
 if (!song){
-var du = dormantUrl(c.songId);
-if (du != null){
-var pIdx = (c.parentId != null && commentPosById[c.parentId] != null)? commentPosById[c.parentId]: null;
-dormantComments.push({ raw: { song: { s: du }, time: c.time == null? null: c.time, name: c.name, text: c.text, parent: pIdx }, idx: i });
+if (isDormantSong(c.songId)){
+dormantComments.push({ raw: { id: c.id, songId: c.songId, time: c.time == null? null: c.time, name: c.name, text: c.text, parentId: c.parentId != null? c.parentId: null, createdAt: c.createdAt != null? c.createdAt: null, createdAtEstimated: !!c.createdAtEstimated }, idx: i });
 }
 return;
 }
 var parentLiveId = (c.parentId != null && commentById[c.parentId])? commentById[c.parentId].id: null;
-var created = ensureComment(song.id, c.time == null? null: c.time, c.name, c.text, parentLiveId, stats);
+var created = ensureComment(song.id, c.time == null? null: c.time, c.name, c.text, parentLiveId, stats, { id: c.id, createdAt: c.createdAt != null? c.createdAt: null, createdAtEstimated: !!c.createdAtEstimated });
 if (created){
 if (c.id != null) commentById[c.id] = created;
 commentIndexMap[i] = created.id;
@@ -8189,13 +8952,14 @@ if (!it) return;
 var song = liveSong(it.songId);
 var vl = it.loopId != null? loopById[it.loopId]: null;
 if (song && vl){
-var sec = (loopSections[song.id] || []).filter(function(x){ return Math.abs(x.a - vl.a) < 0.005 && Math.abs(x.b - vl.b) < 0.005; })[0];
+var sec = (loopSections[song.id] || []).filter(function(x){ return x.id === vl.id; })[0] ||
+(loopSections[song.id] || []).filter(function(x){ return Math.abs(x.a - vl.a) < 0.005 && Math.abs(x.b - vl.b) < 0.005; })[0];
 if (sec && !items.some(function(y){ return y.songId === song.id && y.loopId === sec.id; })) items.push({ songId: song.id, loopId: sec.id });
-} else if (dormantUrl(it.songId) != null && vl){
-(dormantPractice[plName] = dormantPractice[plName] || []).push({ song: { s: dormantUrl(it.songId) }, name: vl.name, a: vl.a, b: vl.b });
+} else if (isDormantSong(it.songId) && vl){
+(dormantPractice[plName] = dormantPractice[plName] || []).push({ songId: it.songId, loopId: it.loopId });
 }
 });
-practiceLists.push({ id: nextId(), name: plName, items: items });
+practiceLists.push({ id: pl.id, name: plName, items: items, createdAt: pl.createdAt != null? pl.createdAt: null, createdAtEstimated: !!pl.createdAtEstimated });
 });
 (data.songLists || []).forEach(function(sl){
 var ids = [];
@@ -8203,9 +8967,9 @@ var slName = (sl && sl.name) || "曲リスト";
 ((sl && sl.songIds) || []).forEach(function(sid){
 var song = liveSong(sid);
 if (song && ids.indexOf(song.id) < 0) ids.push(song.id);
-else if (!song && dormantUrl(sid) != null){ (dormantSongLists[slName] = dormantSongLists[slName] || []).push({ s: dormantUrl(sid) }); }
+else if (!song && isDormantSong(sid)){ (dormantSongLists[slName] = dormantSongLists[slName] || []).push(sid); }
 });
-songLists.push({ id: nextId(), name: slName, songIds: ids });
+songLists.push({ id: sl.id, name: slName, songIds: ids, createdAt: sl.createdAt != null? sl.createdAt: null, createdAtEstimated: !!sl.createdAtEstimated });
 });
 restoredCurrentSong = liveSong(data.currentSongId);
 /* The live app still keys the initial setlist by NAME; the v2
@@ -8217,61 +8981,48 @@ if (isl) initialSetlistName = isl.name || "";
 }
 applySavedSettings(data);
 }
+/* restoreLocal (Phase 2): reads ONLY the v2 key. The startup
+   migration has already converted any legacy v1 payload (with its
+   backup) before this runs, so a v1 payload here means something
+   is deeply wrong: halt rather than restoring v1 in place or
+   silently migrating without the backup step. An invalid v2
+   payload is likewise never adopted. lsRestored becomes true only
+   when startup is not halted, and every write path is additionally
+   guarded by startupHalted. (The v1 in-place restore branch from
+   Phase 1 is gone: migrateV1toV2 at startup is the only v1 reader
+   left, by design.) */
 function restoreLocal(){
-var data = Persistence.load();
-if (data && data.v === 2 && Array.isArray(data.songs)){
+if (startupHalted) return;
+var data = PersistenceV2.load();
+if (data && data.v === 2){
+if (!validateV2(data).ok){
+haltStartup("v2-corrupt");
+showStartupHaltNotice();
+return;
+}
 restoreLocalV2(data);
-} else if (data && data.v === 1 && Array.isArray(data.songs)){
-var stats = newImportStats();
-var songMap = {};
-data.songs.forEach(function(imp, i){
-var s = ensureSong(imp, stats);
-if (s){
-songMap[i] = s;
-if (s.type === "local" && !s.objectUrl && String(s.artist || "").indexOf("再追加") < 0){
-s.artist = (s.artist || "ローカルファイル") + "（再追加が必要）";
-}
-}
-});
-(data.loops || []).forEach(function(l){
-var song = resolveSongRef(l.song, songMap);
-if (song) ensureLoop(song.id, l.name, l.a, l.b, stats, l.note, l.speed);
-else if (l.song && l.song.s) dormantLoops.push(l);
-});
-var commentMap = {};
-(data.comments || []).forEach(function(c, i){
-var song = resolveSongRef(c.song, songMap);
-if (!song){ if (c.song && c.song.s) dormantComments.push({ raw: c, idx: i }); return; }
-var parentId = (c.parent != null && commentMap[c.parent] != null)? commentMap[c.parent]: null;
-var created = ensureComment(song.id, c.time == null? null: c.time, c.name, c.text, parentId, stats);
-if (created) commentMap[i] = created.id;
-});
-restoredCommentMap = commentMap;
-(data.practiceLists || []).forEach(function(pl){
-var items = [];
-var plName = pl.name || "保存ループリスト";
-(pl.items || []).forEach(function(it){
-var song = resolveSongRef(it.song, songMap);
-if (!song){ if (it.song && it.song.s){ (dormantPractice[plName] = dormantPractice[plName] || []).push(it); } return; }
-var sec = (loopSections[song.id] || []).filter(function(x){ return Math.abs(x.a - it.a) < 0.005 && Math.abs(x.b - it.b) < 0.005;})[0];
-if (sec && !items.some(function(y){ return y.songId === song.id && y.loopId === sec.id;})) items.push({ songId: song.id, loopId: sec.id });
-});
-practiceLists.push({ id: nextId(), name: plName, items: items });
-});
-(data.songLists || []).forEach(function(sl){
-var ids = [];
-var slName = sl.name || "曲リスト";
-(sl.songs || []).forEach(function(ref){
-var song = resolveSongRef(ref, songMap);
-if (song && ids.indexOf(song.id) < 0) ids.push(song.id);
-else if (!song && ref && ref.s){ (dormantSongLists[slName] = dormantSongLists[slName] || []).push(ref); }
-});
-songLists.push({ id: nextId(), name: slName, songIds: ids });
-});
-restoredCurrentSong = resolveSongRef(data.currentSong, songMap);
-applySavedSettings(data);
-}
 lsRestored = true;
+/* The first successful v2 write + read-back + restore starts the
+   backup's 30-day retention clock (recorded once). */
+recordBackupMetaIfNeeded();
+/* Only NOW — v2 write + read-back (startup migration) and this
+   restore have ALL succeeded — may the legacy v1 key be removed
+   (best effort; leaving it is safe). If restore or startup
+   halted, the legacy key remains untouched. */
+try { localStorage.removeItem(Persistence.key); } catch(e){}
+return;
+}
+if (data && data.v === 1){
+haltStartup("v1-unexpected");
+showStartupHaltNotice();
+return;
+}
+if (data){
+haltStartup("v2-corrupt");
+showStartupHaltNotice();
+return;
+}
+lsRestored = true; /* nothing stored: fresh install */
 }
 
 /* ---------- Version 2 data contract (Issue #3, Phase 1) ----------
@@ -8336,6 +9087,124 @@ lsRestored = true;
    Phase 1 wires NOTHING up: page load never calls this function
    and nothing writes v2; restoreLocal only READS v2 (see
    restoreLocalV2 above) and the writer stays v1. */
+/* validateV2(data) — the v2 validation scope (Issue #5): a payload
+   is valid only when the schema and required fields are present,
+   every entity id is a string with the correct prefix, ids are not
+   duplicated, every referenced id exists (loop / comment song ids,
+   comment parents, loop-set items, setlist songs, currentSongId,
+   initialSetlistId), and loop-set items point at loops of the
+   named song. A loop must also span a real interval: b <= a is
+   rejected, so an import carrying such a loop fails closed
+   instead of silently dropping it. Settings fields are NOT validated here — restore
+   sanitizes them one by one (applySavedSettings). Returns
+   { ok, errors }; an invalid v2 is never adopted, on load or on
+   write. Pure: reads only its argument. */
+function validateV2(data){
+var errors = [];
+function err(m){ errors.push(m); }
+if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, errors: ["payload is not an object"] };
+if (data.v !== 2) err("v is not 2");
+if (data.savedAt !== undefined && data.savedAt !== null && typeof data.savedAt !== "string") err("savedAt must be a string or null");
+["songs", "loops", "comments", "practiceLists", "songLists"].forEach(function(k){
+if (!Array.isArray(data[k])) err(k + " must be an array");
+});
+if (errors.length) return { ok: false, errors: errors };
+function isStr(x){ return typeof x === "string"; }
+function checkStamp(e, kind){
+if (e.createdAt !== undefined && e.createdAt !== null && !isStr(e.createdAt)) err(kind + " " + e.id + ": createdAt must be a string or null");
+if (e.createdAtEstimated !== undefined && typeof e.createdAtEstimated !== "boolean") err(kind + " " + e.id + ": createdAtEstimated must be a boolean");
+}
+var songIds = {}, loopIds = {}, loopSong = {}, commentIds = {}, setIds = {}, listIds = {};
+data.songs.forEach(function(s, i){
+if (!s || typeof s !== "object"){ err("songs[" + i + "] is not an object"); return; }
+if (!isStr(s.id) || s.id.indexOf("sng_") !== 0) err("songs[" + i + "]: id must be a string with prefix sng_");
+else if (songIds[s.id]) err("duplicate song id " + s.id);
+else songIds[s.id] = true;
+if (!isStr(s.title) || !isStr(s.artist) || !isStr(s.type) || !isStr(s.url)) err("song " + s.id + ": title/artist/type/url must be strings");
+if (s.sample !== undefined && typeof s.sample !== "boolean") err("song " + s.id + ": sample must be a boolean");
+checkStamp(s, "song");
+});
+data.loops.forEach(function(l, i){
+if (!l || typeof l !== "object"){ err("loops[" + i + "] is not an object"); return; }
+if (!isStr(l.id) || l.id.indexOf("lop_") !== 0) err("loops[" + i + "]: id must be a string with prefix lop_");
+else if (loopIds[l.id]) err("duplicate loop id " + l.id);
+else { loopIds[l.id] = true; loopSong[l.id] = l.songId; }
+if (!isStr(l.songId) || !songIds[l.songId]) err("loop " + l.id + ": songId does not reference a song");
+if (!isStr(l.name)) err("loop " + l.id + ": name must be a string");
+if (typeof l.a !== "number" || !isFinite(l.a) || typeof l.b !== "number" || !isFinite(l.b)) err("loop " + l.id + ": a/b must be finite numbers");
+else if (l.b <= l.a) err("loop " + l.id + ": b must be greater than a");
+if (l.speed !== undefined && l.speed !== null && typeof l.speed !== "number") err("loop " + l.id + ": speed must be a number or null");
+checkStamp(l, "loop");
+});
+data.comments.forEach(function(c, i){
+if (!c || typeof c !== "object"){ err("comments[" + i + "] is not an object"); return; }
+if (!isStr(c.id) || c.id.indexOf("cmt_") !== 0) err("comments[" + i + "]: id must be a string with prefix cmt_");
+else if (commentIds[c.id]) err("duplicate comment id " + c.id);
+else commentIds[c.id] = true;
+if (!isStr(c.songId) || !songIds[c.songId]) err("comment " + c.id + ": songId does not reference a song");
+if (c.time !== undefined && c.time !== null && typeof c.time !== "number") err("comment " + c.id + ": time must be a number or null");
+if (!isStr(c.name) || !isStr(c.text)) err("comment " + c.id + ": name/text must be strings");
+checkStamp(c, "comment");
+});
+data.comments.forEach(function(c){
+if (!c || typeof c !== "object") return;
+if (c.parentId !== undefined && c.parentId !== null){
+if (!isStr(c.parentId) || !commentIds[c.parentId]) err("comment " + c.id + ": parentId does not reference a comment");
+else if (c.parentId === c.id) err("comment " + c.id + ": parentId is itself");
+}
+});
+data.practiceLists.forEach(function(pl, i){
+if (!pl || typeof pl !== "object"){ err("practiceLists[" + i + "] is not an object"); return; }
+if (!isStr(pl.id) || pl.id.indexOf("lps_") !== 0) err("practiceLists[" + i + "]: id must be a string with prefix lps_");
+else if (setIds[pl.id]) err("duplicate loop set id " + pl.id);
+else setIds[pl.id] = true;
+if (!isStr(pl.name)) err("loop set " + pl.id + ": name must be a string");
+if (!Array.isArray(pl.items)) err("loop set " + pl.id + ": items must be an array");
+else pl.items.forEach(function(it, j){
+if (!it || typeof it !== "object"){ err("loop set " + pl.id + " items[" + j + "] is not an object"); return; }
+if (!isStr(it.songId) || !songIds[it.songId]) err("loop set " + pl.id + ": item songId does not reference a song");
+if (!isStr(it.loopId) || !loopIds[it.loopId]) err("loop set " + pl.id + ": item loopId does not reference a loop");
+else if (loopSong[it.loopId] !== it.songId) err("loop set " + pl.id + ": item loopId belongs to a different song");
+});
+checkStamp(pl, "loop set");
+});
+data.songLists.forEach(function(sl, i){
+if (!sl || typeof sl !== "object"){ err("songLists[" + i + "] is not an object"); return; }
+if (!isStr(sl.id) || sl.id.indexOf("stl_") !== 0) err("songLists[" + i + "]: id must be a string with prefix stl_");
+else if (listIds[sl.id]) err("duplicate setlist id " + sl.id);
+else listIds[sl.id] = true;
+if (!isStr(sl.name)) err("setlist " + sl.id + ": name must be a string");
+if (!Array.isArray(sl.songIds)) err("setlist " + sl.id + ": songIds must be an array");
+else sl.songIds.forEach(function(sid){
+if (!isStr(sid) || !songIds[sid]) err("setlist " + sl.id + ": songIds entry does not reference a song");
+});
+checkStamp(sl, "setlist");
+});
+if (data.currentSongId !== undefined && data.currentSongId !== null && (!isStr(data.currentSongId) || !songIds[data.currentSongId])) err("currentSongId does not reference a song");
+if (data.initialSetlistId !== undefined && data.initialSetlistId !== null && (!isStr(data.initialSetlistId) || !listIds[data.initialSetlistId])) err("initialSetlistId does not reference a setlist");
+if (data.initialListSeeded !== undefined && typeof data.initialListSeeded !== "boolean") err("initialListSeeded must be a boolean");
+return { ok: errors.length === 0, errors: errors };
+}
+/* Structural deep equality for JSON-shaped values (key order
+   insensitive). Used by the startup migration's read-back
+   verification. Pure. */
+function v2DeepEqual(a, b){
+if (a === b) return true;
+if (a == null || b == null || typeof a !== "object" || typeof b !== "object") return false;
+if (Array.isArray(a) !== Array.isArray(b)) return false;
+if (Array.isArray(a)){
+if (a.length !== b.length) return false;
+for (var i = 0; i < a.length; i++) if (!v2DeepEqual(a[i], b[i])) return false;
+return true;
+}
+var ka = Object.keys(a), kb = Object.keys(b);
+if (ka.length !== kb.length) return false;
+for (var j = 0; j < ka.length; j++){
+if (!Object.prototype.hasOwnProperty.call(b, ka[j])) return false;
+if (!v2DeepEqual(a[ka[j]], b[ka[j]])) return false;
+}
+return true;
+}
 /* BEGIN pure v2 migration */
 function v2Hash53(str){
 var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -8347,6 +9216,22 @@ h2 = Math.imul(h2 ^ ch, 1597334677);
 h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
 h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
 return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+}
+/* Deterministic ids for the built-in sample catalogue (Phase 2):
+   the same derivations migrateV1toV2 applies to the same catalogue
+   data, so a sample entity has ONE stable id whether it was
+   migrated from a v1 payload or built live by this version. */
+function detSampleSongId(url){
+return "sng_" + v2Hash53("song\nurl\n" + url);
+}
+function detSampleCommentId(songId, time, name, text){
+return "cmt_" + v2Hash53("comment\n" + songId + "\n" + (time == null? "": String(time)) + "\n" + name + "\n" + text + "\n" + "");
+}
+function detLoopSetId(name, items){
+return "lps_" + v2Hash53("loopset\n" + name + "\n" + JSON.stringify(items));
+}
+function detSetlistId(name, songIds){
+return "stl_" + v2Hash53("setlist\n" + name + "\n" + songIds.join("\n"));
 }
 function migrateV1toV2(data){
 if (!data || typeof data !== "object") return data;
@@ -8553,13 +9438,20 @@ function seedInitialSetlist(){
 if (initialListSeeded) return;
 if (songLists.some(function(l){ return l.name === "曲リスト"; })){ initialListSeeded = true; saveLocal(); return; }
 if (!songs.length) return;
-songLists.unshift({ id: nextId(), name: "曲リスト", songIds: songs.map(function(s){ return s.id; }) });
+var seedIds = songs.map(function(s){ return s.id; });
+var seedStamp = nativeStamp();
+songLists.unshift({ id: detSetlistId("曲リスト", seedIds), name: "曲リスト", songIds: seedIds, createdAt: seedStamp.createdAt, createdAtEstimated: seedStamp.createdAtEstimated });
 initialListSeeded = true;
 if (typeof updateMgmtTabCounts === "function") updateMgmtTabCounts();
 saveLocal();
 }
 
 /* ---------- Init ---------- */
+/* When the startup migration halted, startup stops here: no
+   restore, no sample building, no seeding, no saves — only the
+   halt notice (see showStartupHaltNotice). */
+if (startupHalted){ showStartupHaltNotice(); }
+else {
 restoreLocal();
 applyYtcVisibility();
 /* Build the sample playlist in a random order on every open
@@ -8628,6 +9520,7 @@ checkDock();
 scrollToPlayerInitial();
 window.addEventListener("load", scrollToPlayerInitial);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(scrollToPlayerInitial);
+}
 })();
 </script>
 </body>
