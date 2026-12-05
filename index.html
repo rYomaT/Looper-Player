@@ -995,6 +995,9 @@ body.docked #dockSongNav .dock-pos{letter-spacing:-.06em}
 .edge-toggle.stop{background:var(--danger);border-color:var(--danger);color:#fff;font-size:.82rem}
 .edge-toggle.stop:hover{filter:brightness(1.08)}
 @media (prefers-color-scheme: dark){.edge-toggle.stop{color:#2b100c}}
+.edge-edit{flex:none;width:2.5rem;min-height:2.1rem;border:1.5px solid var(--teal);background:var(--teal-soft);color:var(--teal);border-radius:9px;font-weight:900;font-size:1rem;line-height:1;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-family:inherit}
+.edge-edit:hover{background:var(--teal);color:#fff}
+@media (prefers-color-scheme: dark){.edge-edit:hover{color:#10201c}}
 .edge-empty{margin:0;padding:12px 10px;font-size:.86rem;color:var(--ink2);line-height:1.6}
 /* Loop-set panel for the selected loop: a small sheet on the edge
    OPPOSITE the loop side panel, following the side panel's side
@@ -5656,8 +5659,10 @@ refreshSongBadges();
    the rate tag (the same set-name chips as the saved-loop list,
    the plain 未設定 chip included), and
    its note; the ▶ / ■
-   toggle and the ✕ delete button sit stacked vertically on the
-   row's right edge. Each row plays its loop from the time-range
+   toggle, the ✎ edit button and the ✕ delete button sit stacked
+   vertically on the row's right edge (✎ directly above ✕).
+   Tapping ✎ folds the panel shut again and opens that loop's
+   edit form in place in the saved-loop list. Each row plays its loop from the time-range
    area (playing opens that loop's edit form in place in the loop
    list); tapping the loop's name swaps it for an inline input so
    the name can be changed right there (✓ / Enter saves,
@@ -5815,6 +5820,7 @@ row.innerHTML =
 '</div>' +
 '<div class="edge-btns">' +
 '<button class="edge-toggle' + (isLooping? " stop": "") + '" type="button" aria-pressed="' + (isLooping? "true": "false") + '" aria-label="' + (isLooping? "「" + esc(sec.name || "") + "」のループを止める": "「" + esc(sec.name || "") + "」を再生") + '" title="' + (isLooping? "押すとループだけを止めます（曲は止まりません）": "押すとこの区間のループが始まります") + '">' + (isLooping? "■": "▶") + '</button>' +
+'<button class="edge-edit" type="button" aria-label="「' + esc(sec.name || "") + '」を編集" title="編集">✎</button>' +
 '<button class="edge-del" type="button" aria-label="' + esc(sec.name || "") + 'を削除" title="削除">✕</button>' +
 '</div>';
 row.querySelector(".edge-play").addEventListener("click", function(){ activateSection(sec); });
@@ -5831,6 +5837,14 @@ if (panelOther) dismissSetPanel();
 }
 });
 row.querySelector(".ep-name").addEventListener("click", function(){ startEdgeRename(sec, row); });
+row.querySelector(".edge-edit").addEventListener("click", function(){
+/* Edit icon (above the ✕ delete): fold the panel back to its
+   collapsed state first, then open this loop's edit form in place
+   in the saved-loop list and scroll to it (openLoopEditor does
+   the opening + scrolling, without starting playback). */
+setEdgeOpen(false);
+openLoopEditor(sec);
+});
 row.querySelector(".edge-del").addEventListener("click", function(){
 /* Same delete handling as the saved-loop list's ✕: askConfirm
    honours the 削除の確認 setting (設定13) — dialog when on,
