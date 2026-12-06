@@ -2011,6 +2011,8 @@ var PAIRS = [
 ["🔁 この時間でループを作る", "🔁 Make a loop at this time"],
 ["▶ 再生中（保存済みのループ）", "▶ Playing (saved loop)"],
 ["✓ ループを保存しました", "✓ Loop saved"],
+["⚠ 保存できませんでした（ブラウザの保存領域を確認してください）", "⚠ Could not save (please check your browser storage)"],
+["ループを作成しました（自動保存オフのため、開き直すと消えます）", "Loop created (auto-save is off, so it will disappear when you reopen the page)"],
 ["曲が選ばれていません。下の「全表示」から曲を選んでください。", "No song is selected. Pick one from 'Show all' below."],
 ["まだ曲がありません。下のフォームから追加するか、管理画面の「設定」タブ（14. お試しのサンプル曲）の「サンプルデータを追加」からサンプル曲（全32曲）を読み込んでください。", "No songs yet. Add one with the form below, or load the sample songs (all 32) from 'Add sample data' in the Settings tab (14. Sample songs to try) of the management screen."],
 ["条件に合う曲がありません。絞り込みを変えてみてください。", "No songs match. Try changing the search."],
@@ -4524,8 +4526,8 @@ sec = { id: mintId("lop_"), name: nextAutoLoopName(secs), a: a, b: b, note: note
 secs.push(sec);
 }
 activateSection(sec);
-if (btn) btn.textContent = dup? "▶ 再生中（保存済みのループ）": "✓ ループを保存しました";
-toast("コメントからループ「" + sec.name + "」を作りました：" + fmtH(a) + " – " + fmtH(b) + "（ノートにコメントを入れました）");
+if (btn) btn.textContent = dup? "▶ 再生中（保存済みのループ）": loopCreatedMsg("✓ ループを保存しました");
+toast(dup? ("コメントからループ「" + sec.name + "」を作りました：" + fmtH(a) + " – " + fmtH(b) + "（ノートにコメントを入れました）"): loopCreatedMsg("コメントからループ「" + sec.name + "」を作りました：" + fmtH(a) + " – " + fmtH(b) + "（ノートにコメントを入れました）"));
 }
 $("ytcFetchBtn").addEventListener("click", runYtComments);
 $("ytSearchBtn").addEventListener("click", runYtSearch);
@@ -4902,7 +4904,7 @@ renderSections(); renderCompact();
 previewLoopNow();
 var rangeTxt = fmtH(a) + " – " + fmtH(b);
 if (made){
-toast(label + "で保存しました：ループ「" + made.name + "」 " + rangeTxt + "（" + Number(v).toFixed(2) + "×）");
+toast(loopCreatedMsg(label + "で保存しました：ループ「" + made.name + "」 " + rangeTxt + "（" + Number(v).toFixed(2) + "×）"));
 } else {
 toast(label + "：この区間のループは保存済みです（" + rangeTxt + " ・ " + Number(v).toFixed(2) + "×）");
 }
@@ -5051,7 +5053,7 @@ var result = saveCurrentLoopFromFlags();
 previewLoopNow();
 if (result && result.updated) toast("終了旗 = " + fmtH(loopB) + "｜ループ「" + result.sec.name + "」を更新して保存しました");
 else if (result && result.duplicate) toast("終了旗 = " + fmtH(loopB) + "｜ループ「" + result.sec.name + "」は保存済みです");
-else if (result) toast("終了旗で保存しました：ループ「" + result.sec.name + "」 " + fmtH(result.sec.a) + " – " + fmtH(result.sec.b) + "（" + clampSpeed(speed).toFixed(2) + "×）");
+else if (result) toast(loopCreatedMsg("終了旗で保存しました：ループ「" + result.sec.name + "」 " + fmtH(result.sec.a) + " – " + fmtH(result.sec.b) + "（" + clampSpeed(speed).toFixed(2) + "×）"));
 else toast("終了旗 = " + fmtH(loopB));
 }
 $("loopStateBtn").addEventListener("click", function(){
@@ -8828,12 +8830,30 @@ return null;
 }
 return data;
 }
+/* Save-failure notice: a failed save (localStorage.setItem throwing,
+   or the payload failing validation in buildLocalDataV2) used to fail
+   silently while the UI claimed the loop was saved. writeLocal now
+   returns PersistenceV2.save's success / failure, and a failure shows
+   the warning toast — once per run of consecutive failures; the next
+   successful save resets the flag so a later failure warns again. */
+var saveFailWarned = false;
 function writeLocal(force){
-if (startupHalted || !lsRestored) return;
-if (!autoSave && !force) return;
+if (startupHalted || !lsRestored) return false;
+if (!autoSave && !force) return false;
 var data = buildLocalDataV2();
-if (!data) return;
-PersistenceV2.save(data);
+var ok = !!data && PersistenceV2.save(data);
+if (ok){ saveFailWarned = false; return true; }
+if (!saveFailWarned){
+saveFailWarned = true;
+toast("⚠ 保存できませんでした（ブラウザの保存領域を確認してください）");
+}
+return false;
+}
+/* Message for a loop-creation toast: with auto-save on, the caller's
+   usual "saved" wording stands; with auto-save off the loop exists
+   only in memory, so say so honestly instead of claiming it saved. */
+function loopCreatedMsg(savedMsg){
+return autoSave? savedMsg: "ループを作成しました（自動保存オフのため、開き直すと消えます）";
 }
 function saveLocal(){
 if (!lsRestored) return;
