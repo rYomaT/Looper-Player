@@ -1964,6 +1964,10 @@ function S(key){ var d = STRINGS[LANG] || STRINGS.ja; return (key in d)? d[key]:
    renders (static HTML text, placeholders, aria-labels, toasts…). */
 var PAIRS = [
 ["設定：各種設定と使い方・解説です。", "Settings and how-to guide"],
+["例：Hotel California Eagles", "e.g. Hotel California — Eagles"],
+["例：スタジオ録音 2026-11-15", "e.g. Studio recording 2026-11-15"],
+["MP3をダウンロードしてローカルで追加する流れ", "How to download the MP3 and add it locally"],
+["書き出したテキストを貼り付け", "Paste the exported text"],
 ["曲を選ぶと、その曲のコメントが表示されます。", "Pick a song to see its comments."],
 ["まだコメントがありません。", "No comments yet."],
 ["気づいたことを残してみましょう。", "Leave a note on what you noticed."],
@@ -2728,6 +2732,13 @@ return out;
 }
 function dispAuthorName(name){ return (LANG === "en" && name === "名無し")? "Anonymous": name; }
 function dispSongTitle(title){ return (LANG === "en" && title === "無題")? "Untitled": title; }
+function refreshYtcTimeAria(){
+document.querySelectorAll(".ytc-time[data-ytc-time]").forEach(function(el){
+var t = parseFloat(el.getAttribute("data-ytc-time"));
+if (!isFinite(t)) return;
+el.setAttribute("aria-label", LANG === "en"? "Play from " + fmt(t): fmt(t) + " から再生する");
+});
+}
 /* User-entered content (song titles, loop names, notes, comment
    bodies, fetched comment text…) is data, not UI wording: it is
    never translated. The long how-to paragraphs likewise keep their
@@ -2808,6 +2819,7 @@ renderSongs(); renderSections(); renderMgmt(); renderComments();
 if (currentSong){ $("nowTitle").textContent = dispSongTitle(currentSong.title); setDockTitle(dispSongTitle(currentSong.title), currentSong.artist); var ncLang = document.querySelector(".now-center"); if (ncLang) ncLang.title = currentSong.artist? dispSongTitle(currentSong.title) + " / " + currentSong.artist: dispSongTitle(currentSong.title); }
 syncPlayBtn(); syncLoopStateBtn(); syncJumpUI(); syncCaptureSecUI(); updateSampleOrderUI(); updateSeamlessNote();
 applyLanguage();
+refreshYtcTimeAria();
 toast(S("langSet"));
 }
 /* Live translation: anything the app renders later (loop lists,
@@ -4554,9 +4566,10 @@ var tBtn = document.createElement("button");
 tBtn.type = "button";
 tBtn.className = "ytc-time mono";
 tBtn.textContent = fmt(it.time);
-tBtn.setAttribute("aria-label", fmt(it.time) + " から再生する");
+tBtn.setAttribute("data-ytc-time", String(it.time));
+tBtn.setAttribute("aria-label", LANG === "en"? "Play from " + fmt(it.time): fmt(it.time) + " から再生する");
 tBtn.addEventListener("click", function(){
-if (ytcCurrentVideoId() !== ytcVideoId){ toast("曲が変わったので、もう一度取り込んでください"); return; }
+if (ytcCurrentVideoId() !== ytcVideoId){ toast(LANG === "en"? "The song changed — please fetch the comments again": "曲が変わったので、もう一度取り込んでください"); return; }
 clearAB(false);
 seekTo(it.time);
 play();
@@ -4586,7 +4599,7 @@ row.appendChild(head); row.appendChild(body); row.appendChild(acts);
 return row;
 }
 function ytcMakeLoop(it, btn){
-if (!currentSong || ytcCurrentVideoId() !== ytcVideoId){ toast("曲が変わったので、もう一度取り込んでください"); return; }
+if (!currentSong || ytcCurrentVideoId() !== ytcVideoId){ toast(LANG === "en"? "The song changed — please fetch the comments again": "曲が変わったので、もう一度取り込んでください"); return; }
 var a = Math.round(it.time * 100) / 100;
 var b = Math.round((a + captureSec) * 100) / 100;
 var dur = getDur();
@@ -5894,13 +5907,13 @@ row.innerHTML =
 '<div class="edge-main">' +
 '<span class="ep-top"><span class="loop-color-dot" aria-hidden="true"></span>' +
 '<button class="ep-name" type="button" title="タップで名前を変更" aria-label="「' + esc(sec.name || "") + '」の名前を変更">' + esc(sec.name || "") + '</button></span>' +
-'<button class="edge-play" type="button" aria-label="' + esc(sec.name || "") + 'を再生">' +
+'<button class="edge-play" type="button" aria-label="' + (LANG === "en"? (sec.name? "Play '" + esc(sec.name) + "'": "Play this loop"): esc(sec.name || "") + "を再生") + '">' +
 '<span class="ep-range-line">' + epSpeedBadge + epSetHtml + '<span class="ep-range mono">' + fmtH(sec.a) + " 〜 " + fmtH(sec.b) + '</span></span>' +
 (sec.note? '<span class="ep-note" title="' + esc(sec.note) + '">' + esc(sec.note) + '</span>': "") +
 '</button>' +
 '</div>' +
 '<div class="edge-btns">' +
-'<button class="edge-toggle' + (isLooping? " stop": "") + '" type="button" aria-pressed="' + (isLooping? "true": "false") + '" aria-label="' + (isLooping? "「" + esc(sec.name || "") + "」のループを止める": "「" + esc(sec.name || "") + "」を再生") + '" title="' + (isLooping? "押すとループだけを止めます（曲は止まりません）": "押すとこの区間のループが始まります") + '">' + (isLooping? "■": "▶") + '</button>' +
+'<button class="edge-toggle' + (isLooping? " stop": "") + '" type="button" aria-pressed="' + (isLooping? "true": "false") + '" aria-label="' + (LANG === "en"? (isLooping? (sec.name? "Stop looping '" + esc(sec.name) + "'": "Stop looping this loop"): (sec.name? "Play '" + esc(sec.name) + "'": "Play this loop")): (isLooping? "「" + esc(sec.name || "") + "」のループを止める": "「" + esc(sec.name || "") + "」を再生")) + '" title="' + (LANG === "en"? (isLooping? "Stop looping only (playback will continue)": "Start looping this range"): (isLooping? "押すとループだけを止めます（曲は止まりません）": "押すとこの区間のループが始まります")) + '">' + (isLooping? "■": "▶") + '</button>' +
 '<button class="edge-edit" type="button" aria-label="「' + esc(sec.name || "") + '」を編集" title="編集">✎</button>' +
 '<button class="edge-del" type="button" aria-label="' + esc(sec.name || "") + 'を削除" title="削除">✕</button>' +
 '</div>';
@@ -6284,7 +6297,7 @@ var secs = sectionsOf(currentSong.id);
 var domKey = Math.round(viewStart * 100) + "|" + Math.round(viewEnd * 100) + "|" +
 secs.map(function(s){ return s.id + ":" + s.a + "-" + s.b + ":" + s.name;}).join(",") + "|" +
 (loopA == null? "": loopA) + "|" + (loopB == null? "": loopB) + "|" + (loopOn? 1: 0) +
-"|" + (editingLoopId || "");
+"|" + (editingLoopId || "") + "|" + LANG;
 if (domKey !== tlDomKey){
 tlDomKey = domKey;
 var loopsHtml = "", legend = [], marksHtml = "";
@@ -6299,7 +6312,7 @@ var raised = active || sec.id === editingLoopId;
 var wPct = (Math.min(sec.b, viewEnd) - Math.max(sec.a, viewStart)) / span * 100;
 loopsHtml += '<div class="tl-sec' + (active? " active": "") + (raised? " raised": "") + '" data-sec-id="' + sec.id + '" style="left:' + pct(Math.max(sec.a, viewStart)) +
 ';width:' + Math.max(0.8, wPct) +
-'%;background:' + col + '" title="' + esc(sec.name) + " " + fmtH(sec.a) + " – " + fmtH(sec.b) + '（押すとこの区間から再生）">' +
+'%;background:' + col + '" title="' + esc(sec.name) + " " + fmtH(sec.a) + " – " + fmtH(sec.b) + (LANG === "en"? ' (tap to play from this range)': '（押すとこの区間から再生）') + '">' +
 (wPct >= 13? '<span class="tl-sec-name">' + esc(sec.name) + "</span>": "") + "</div>";
 legend.push('<span><i style="background:' + col + '"></i>' + esc(sec.name) + "</span>");
 });
@@ -8246,7 +8259,7 @@ slist.songIds = slist.songIds.filter(function(id){ var sg = findSongById(id); re
 var removedSamples = beforeRemove - slist.songIds.length;
 saveLocal(); renderMgmtRows();
 if (removedSamples) toast("サンプル曲を「" + slist.name + "」から外しました（" + removedSamples + "曲）");
-else toast("「" + slist.name + "」にサンプル曲は入っていません");
+else toast(LANG === "en"? "No sample songs are included in '" + slist.name + "'.": "「" + slist.name + "」にサンプル曲は入っていません");
 }
 else if (act === "sl-del"){
 if (slist && isInitialSetlist(slist)){ toast(LANG === "en"? "The startup setlist cannot be deleted. To delete it, first set another setlist as the startup setlist.": "初期セットリストは削除できません。削除したいときは、先に別のセットリストを初期に設定してください"); return; }
@@ -8259,7 +8272,7 @@ toast("セットリストを削除しました");
 });
 }
 else if (act === "sl-play-first"){
-if (!slist || !slist.songIds.length){ toast("このセットリストには曲がありません"); return; }
+if (!slist || !slist.songIds.length){ toast(LANG === "en"? "This setlist has no songs": "このセットリストには曲がありません"); return; }
 var first = findSongById(slist.songIds[0]);
 if (first){ loadSong(first, true); setMode("practice"); }
 }
@@ -8294,7 +8307,7 @@ if (slist.songIds.indexOf(pid) < 0){ slist.songIds.push(pid); addedCount++; }
 delete slAddChecked[listId];
 saveLocal(); renderMgmtRows();
 if (addedCount) toast(addedCount + "曲を追加しました");
-else toast("選んだ曲はすべて追加済みです");
+else toast(LANG === "en"? "All chosen songs are already added": "選んだ曲はすべて追加済みです");
 }
 else if (act === "sl-item-up"){ if (slist){ swapItems(slist.songIds, idx, idx - 1); saveLocal(); renderMgmtRows(); } }
 else if (act === "sl-item-down"){ if (slist){ swapItems(slist.songIds, idx, idx + 1); saveLocal(); renderMgmtRows(); } }
@@ -8352,7 +8365,7 @@ else if (act === "set-initial-rename"){
 var islRename = getInitialSetlist();
 var islInp = $("setInitialNameInput");
 var islNewName = islInp? islInp.value.trim(): "";
-if (!islRename){ toast("セットリストがありません"); return; }
+if (!islRename){ toast(LANG === "en"? "No setlists": "セットリストがありません"); return; }
 if (!islNewName){ toast("名前を入れてください"); return; }
 if (islNewName === islRename.name){ toast("名前は同じです"); return; }
 /* Keep the renamed list designated as the initial setlist: in
@@ -8378,12 +8391,12 @@ renderMgmtRows();
 }
 else if (act === "set-adj"){
 var acmb = ADJ_COMBOS.filter(function(c){ return c.key === btn.getAttribute("data-key"); })[0];
-if (acmb){ adjSteps = acmb.vals.slice(); saveSettingsNow(); toast("微調整ボタンの刻みを「" + acmb.label + "」にしました"); renderMgmtRows(); }
+if (acmb){ adjSteps = acmb.vals.slice(); saveSettingsNow(); var adjEn = { standard: "Standard (1s / 0.1s / 0.01s)", coarse: "Coarse (5s / 1s / 0.1s)", fine: "Fine (0.5s / 0.05s / 0.01s)" }; toast(LANG === "en"? "Fine-adjust steps set to '" + (adjEn[acmb.key] || acmb.key) + "'": "微調整ボタンの刻みを「" + acmb.label + "」にしました"); renderMgmtRows(); }
 }
 else if (act === "set-endpreview"){
 endPreviewSec = parseFloat(btn.getAttribute("data-v"));
 saveSettingsNow();
-toast("終了時間のプレビュー位置を「終了の" + secTxt(endPreviewSec) + "秒前」にしました");
+toast(LANG === "en"? "End-time preview set to '" + secTxt(endPreviewSec) + " seconds before the end'": "終了時間のプレビュー位置を「終了の" + secTxt(endPreviewSec) + "秒前」にしました");
 renderMgmtRows();
 }
 else if (act === "set-shuffle"){
@@ -8394,9 +8407,10 @@ renderMgmtRows();
 }
 else if (act === "set-loopsort"){
 loopSortOrder = btn.getAttribute("data-v");
-var sortLabel = btn.textContent;
+var sortJa = { start: "開始時間順", created: "作った順", name: "名前順", speed: "倍率順" };
+var sortEn = { start: "By start time", created: "By creation order", name: "By name", speed: "By rate" };
 saveSettingsNow(); renderSections();
-toast("保存ループの並び順を「" + sortLabel + "」にしました");
+toast(LANG === "en"? "Saved loop order set to '" + (sortEn[loopSortOrder] || loopSortOrder) + "'": "保存ループの並び順を「" + (sortJa[loopSortOrder] || loopSortOrder) + "」にしました");
 renderMgmtRows();
 }
 else if (act === "set-autosave"){
@@ -8441,7 +8455,9 @@ setPanelDismissedKey = "";
 setPanelSig = "";
 saveSettingsNow();
 renderSections();
-toast("ループセットパネルの表示を「" + btn.textContent + "」にしました");
+var spJa = { select: "ループを選択した際に表示", unset: "ループセットが設定されていないときに表示", always: "常に表示" };
+var spEn = { select: "Show when a loop is selected", unset: "Show when the loop is not assigned to a loop set", always: "Always show" };
+toast(LANG === "en"? "Loop set panel display set to '" + spEn[setPanelShowMode] + "'": "ループセットパネルの表示を「" + spJa[setPanelShowMode] + "」にしました");
 renderMgmtRows();
 }
 else if (act === "set-ytc-source"){
@@ -8449,7 +8465,9 @@ var ysv = btn.getAttribute("data-v");
 ytcSource = (ysv === "official" || ysv === "off")? ysv: "piped";
 saveSettingsNow();
 applyYtcVisibility();
-toast("YouTubeの時間つきコメントの取得元を「" + btn.textContent + "」にしました");
+var ytcJa = { official: "公式API（YouTube Data API v3）を使う", piped: "Pipedを使う", off: "使用しない" };
+var ytcEn = { official: "Use the official API (YouTube Data API v3)", piped: "Use Piped", off: "Don't use" };
+toast(LANG === "en"? "Timed YouTube comment source set to '" + ytcEn[ytcSource] + "'": "YouTubeの時間つきコメントの取得元を「" + ytcJa[ytcSource] + "」にしました");
 renderMgmtRows();
 }
 else if (act === "sp-toggle"){
