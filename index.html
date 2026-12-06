@@ -1963,6 +1963,25 @@ function S(key){ var d = STRINGS[LANG] || STRINGS.ja; return (key in d)? d[key]:
 /* Japanese phrase -> English phrase, for every literal the page
    renders (static HTML text, placeholders, aria-labels, toasts…). */
 var PAIRS = [
+["設定：各種設定と使い方・解説です。", "Settings and how-to guide"],
+["曲を選ぶと、その曲のコメントが表示されます。", "Pick a song to see its comments."],
+["まだコメントがありません。", "No comments yet."],
+["気づいたことを残してみましょう。", "Leave a note on what you noticed."],
+["Install（ホーム画面に追加）", "Install (add to home screen)"],
+["ループセットを削除しました", "Deleted the loop set"],
+["セットリストを削除しました", "Deleted the setlist"],
+["セットリスト情報", "Setlist info"],
+["前の曲へ移動", "Go to previous song"],
+["次の曲へ移動", "Go to next song"],
+["選択中のループのループセット", "Loop sets for the selected loop"],
+["ループセットパネルを閉じる", "Close the loop set panel"],
+["新しいループセットの名前", "Name of the new loop set"],
+["新しいセットリストの名前", "Name of the new setlist"],
+["名前（例：たろう）", "Name (e.g. Alex)"],
+["コメントする", "Post comment"],
+["コメント", "Comments"],
+["上へ", "Move up"],
+["下へ", "Move down"],
 ["使い方と、Driveリンクの注意点", "How to use, and notes on Drive links"],
 ["曲を足す：", "Adding songs: "],
 ["クイックキャプチャ（かんたんループ作成）：", "Quick capture (easy loop creation): "],
@@ -2213,7 +2232,7 @@ var PAIRS = [
 ["13. 友達と分け合う（書き出し・読み込み）", "13. Share with friends (export / import)"],
 ["14. お試しのサンプル曲", "14. Sample songs to try"],
 ["15. サンプル曲の順番をシャッフル", "15. Shuffle the sample song order"],
-["16. 最初に開くリストの名前", "16. Name of the list opened first"],
+["16. 最初に開くリストの名前", "16. Startup setlist name"],
 ["17. ホーム画面に置く（アプリとして使う）", "17. Put it on your home screen (use as an app)"],
 ["19. 使い方・解説", "19. How to use / Guide"],
 ["目次", "Contents"],
@@ -2264,7 +2283,7 @@ var PAIRS = [
 ["ページを開いたときに最初に読み込まれるセットリスト（今は「", "The setlist loaded first when the page opens (currently '"],
 ["」）の名前を、ここで変えられます。このリスト自体は消せませんが、中の曲は「曲」モードの「セットリスト」タブで足したり外したりできます。", "'). You can rename it here. The list itself cannot be deleted, but its songs can be added or removed in the Setlist tab of Songs mode."],
 ["バンドのリハーサル用に作ったリストなら「リハーサル用」のような名前を付けると、開いたときにすぐ分かります。", "If the list is for band rehearsals, give it a name like 'For rehearsals' so you recognise it the moment the page opens."],
-["セットリストがまだありません。「曲」モードの「セットリスト」タブでセットリストを作ると、初期セットリストの名前をここで変更できます。", "There are no setlists yet. Create one in the Setlist tab of Songs mode, and you can rename the initial setlist here."],
+["セットリストがまだありません。「曲」モードの「セットリスト」タブでセットリストを作ると、初期セットリストの名前をここで変更できます。", "There are no setlists yet. Create one in the Setlist tab of Songs mode, and you can rename the startup setlist here."],
 ["毎日の練習で開く人は、ホーム画面に置くと、アイコンを1回押すだけでこのページが開きます。ブラウザのブックマークを探す手間がなくなります。", "If you open this page for daily practice, put it on your home screen: one tap on the icon opens it, with no hunting through browser bookmarks."],
 ["英語で使いたい人は「English」を押すと、その場で画面の言葉が英語に変わります。戻したいときは「日本語」を押します。", "To use it in English, press 'English' and the on-screen words switch right away. Press '日本語' to switch back."],
 ["このアプリの使い方を、項目ごとにまとめた解説です。困ったときや、機能を全部知りたいときに開いてください。", "A guide to everything this app does, grouped by topic. Open it when you are stuck, or when you want to see all the features."],
@@ -2366,21 +2385,21 @@ var PAIRS = [
 [" ・ サンプル ", " · Samples: "],
 ["サンプル読み込み済み", "Samples loaded"],
 ["サンプルデータを追加", "Add sample data"],
-["初期に読み込まれるセットリスト", "Setlist loaded first"],
+["初期に読み込まれるセットリスト", "Startup setlist"],
 ["自動（「曲リスト」／最初のセットリスト）", "Auto (Song List / first setlist)"],
 ["選んだセットリストは、ページを開いたときに先頭の曲から読み込まれます。プレイヤー上部のセットリスト情報に表示される前／次の曲も、このセットリストの順番です。", "The chosen setlist loads from its first song when the page opens. The previous / next songs named in the setlist info above the player also follow this setlist's order."],
 ["初期", "Initial"],
 ["初期に設定", "Set as initial"],
 ["サンプル曲をすべて追加（全", "Add all sample songs (all "],
 ["サンプル曲をすべて外す", "Remove all sample songs"],
-["初期セットリストは削除できません", "The initial setlist cannot be deleted"],
-["初期セットリストの名前", "Initial setlist name"],
+["初期セットリストは削除できません", "The startup setlist cannot be deleted"],
+["初期セットリストの名前", "Startup setlist name"],
 ["セットリストでのサンプル曲の追加・削除：", "Adding / removing sample songs in a setlist: "],
-["初期セットリストの名前を「", "Initial setlist renamed to '"],
+["初期セットリストの名前を「", "Startup setlist renamed to '"],
 ["サンプル曲を「", "Sample songs in '"],
 ["」から外しました（", "' removed: "],
 ["名前は同じです", "That is already the name"],
-["初期に読み込まれるセットリスト：", "Initial setlist: "],
+["初期に読み込まれるセットリスト：", "Startup setlist: "],
 ["セットリストにサンプル曲を追加：", "Adding sample songs to a setlist: "],
 ["サンプル曲を元のバンド順に戻しました", "Sample songs restored to the original band order"],
 ["サンプル曲をシャッフルしました（", "Shuffled the sample songs ("],
@@ -4586,7 +4605,8 @@ secs.push(sec);
 }
 activateSection(sec);
 if (btn) btn.textContent = dup? "▶ 再生中（保存済みのループ）": loopCreatedMsg("✓ ループを保存しました");
-toast(dup? ("コメントからループ「" + sec.name + "」を作りました：" + fmtH(a) + " – " + fmtH(b) + "（ノートにコメントを入れました）"): loopCreatedMsg("コメントからループ「" + sec.name + "」を作りました：" + fmtH(a) + " – " + fmtH(b) + "（ノートにコメントを入れました）"));
+var _clMsg = (LANG === "en")? "Loop from comment '" + sec.name + "' created: " + fmtH(a) + " – " + fmtH(b) + " (comment added to the note)": "コメントからループ「" + sec.name + "」を作りました：" + fmtH(a) + " – " + fmtH(b) + "（ノートにコメントを入れました）";
+toast(dup? _clMsg: loopCreatedMsg(_clMsg));
 }
 $("ytcFetchBtn").addEventListener("click", runYtComments);
 $("ytSearchBtn").addEventListener("click", runYtSearch);
@@ -7973,11 +7993,11 @@ chips("set-loopsort", LOOP_SORTS.map(function(s){ return { v: s.key, label: s.la
 ex("曲の流れに沿って練習したいときは「開始時間順」（初期設定）のままだと、イントロからサビへ、曲の進み順に並んで探しやすいです。作った順番に振り返りたいときは「作った順」、名前を付けたループを探すときは「名前順」が便利です。") + "</div>";
 html += '<div class="settings-box"><h3>9. 保存ループのパネルを出す側</h3>' +
 '<p class="hint" style="margin:0">保存ループの一覧が少し顔を出すパネル（サイドパネル）を、画面の左端と右端のどちらに出すかです（初期は左）。</p>' +
-chips("set-edge-side", [{ v: "left", label: "左" }, { v: "right", label: "右" }], edgeSide) +
+chips("set-edge-side", [{ v: "left", label: (LANG === "en"? "Left": "左") }, { v: "right", label: (LANG === "en"? "Right": "右") }], edgeSide) +
 ex("右手で持って操作することが多い人は右にすると、親指の近くにパネルが出て開きやすくなります。左手で持つことが多い人は、左（初期設定）が合います。") + "</div>";
 html += '<div class="settings-box"><h3>10. キャプチャボタンを置く側</h3>' +
 '<p class="hint" style="margin:0">「🎤 キャプチャ」ボタンを、並びの左と右のどちらに出すかです（初期は左）。右にすると、携帯の下部バーでは秒数キャプチャ（「10秒間」「今までの10秒間」）の右隣に、ループカードでは「A — ／ B —」の右隣に出ます。</p>' +
-chips("set-capture-side", [{ v: "left", label: "左" }, { v: "right", label: "右" }], captureSide) +
+chips("set-capture-side", [{ v: "left", label: (LANG === "en"? "Left": "左") }, { v: "right", label: (LANG === "en"? "Right": "右") }], captureSide) +
 ex("右利きで右下を押しやすい人は右にすると、再生中に親指でそのまま押せます。左に置きたい人は、左（初期設定）のままにします。") + "</div>";
 html += '<div class="settings-box"><h3>20. ループセットパネルの表示</h3>' +
 '<p class="hint" style="margin:0">練習モードで、ループを選んだときに画面の端に出る小さな「ループセット」パネルを、いつ出すかです（初期は「ループセットが設定されていないときに表示」）。「ループを選択した際に表示」は、ループを選ぶたびに出ます。「ループセットが設定されていないときに表示」は、選んだループがどのループセットにも入っていないときだけ出ます。「常に表示」は、ループを選んでいないときも含めて、練習モードではいつも出ます。どの場合も、パネル以外の場所を押すと閉じます。</p>' +
@@ -8206,7 +8226,7 @@ if (!slist) return;
 initialSetlistName = slist.name;
 saveSettingsNow();
 renderMgmt();
-toast("初期に読み込まれるセットリストを「" + slist.name + "」にしました（次に開いたときから、先頭の曲で読み込まれます）");
+toast(LANG === "en"? "Startup setlist set to '" + slist.name + "' (loads from its first song next time you open the app)": "初期に読み込まれるセットリストを「" + slist.name + "」にしました（次に開いたときから、先頭の曲で読み込まれます）");
 }
 else if (act === "sl-add-samples"){
 if (!slist) return;
@@ -8229,7 +8249,7 @@ if (removedSamples) toast("サンプル曲を「" + slist.name + "」から外�
 else toast("「" + slist.name + "」にサンプル曲は入っていません");
 }
 else if (act === "sl-del"){
-if (slist && isInitialSetlist(slist)){ toast("初期セットリストは削除できません。削除したいときは、先に別のセットリストを初期に設定してください"); return; }
+if (slist && isInitialSetlist(slist)){ toast(LANG === "en"? "The startup setlist cannot be deleted. To delete it, first set another setlist as the startup setlist.": "初期セットリストは削除できません。削除したいときは、先に別のセットリストを初期に設定してください"); return; }
 askConfirm("このセットリストを削除しますか？", function(){
 if (slist && initialSetlistName === slist.name) initialSetlistName = "";
 delete slAddChecked[listId];
@@ -8341,7 +8361,7 @@ if (islNewName === islRename.name){ toast("名前は同じです"); return; }
 if (!initialSetlistName || initialSetlistName === islRename.name) initialSetlistName = islNewName;
 islRename.name = islNewName;
 saveLocal(); renderMgmt();
-toast("初期セットリストの名前を「" + islNewName + "」に変更しました");
+toast(LANG === "en"? "Startup setlist renamed to '" + islNewName + "'": "初期セットリストの名前を「" + islNewName + "」に変更しました");
 }
 else if (act === "set-jump"){
 jumpSec = parseFloat(btn.getAttribute("data-v"));
@@ -8515,8 +8535,8 @@ else if (e.target.id === "initialSetlistSelect"){
 initialSetlistName = e.target.value || "";
 saveSettingsNow();
 renderMgmtRows();
-if (initialSetlistName) toast("初期に読み込まれるセットリストを「" + initialSetlistName + "」にしました（次に開いたときから、先頭の曲で読み込まれます）");
-else toast("初期に読み込まれるセットリストを自動（「曲リスト」／最初のセットリスト）にしました");
+if (initialSetlistName) toast(LANG === "en"? "Startup setlist set to '" + initialSetlistName + "' (loads from its first song next time you open the app)": "初期に読み込まれるセットリストを「" + initialSetlistName + "」にしました（次に開いたときから、先頭の曲で読み込まれます）");
+else toast(LANG === "en"? "Startup setlist set to Auto (Song List / first setlist)": "初期に読み込まれるセットリストを自動（「曲リスト」／最初のセットリスト）にしました");
 }
 else if (e.target.id === "setYtApiKeyInput"){
 var newKey = e.target.value.trim();
