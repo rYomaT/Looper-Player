@@ -693,6 +693,11 @@ body.docked .mgmt-list-card.pl-expanded .mgmt-list-head{top:calc(var(--mode-h) +
 body.docked .mgmt-list-card.sl-expanded .mgmt-list-head{top:calc(var(--mode-h) + var(--dock-h) + 2px)}
 .mgmt-create{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .mgmt-create input{flex:1;min-width:180px}
+/* Create button pinned at the top of the ループセット / セットリスト
+   tabs: shown whenever the list tab is selected, it jumps to the
+   matching 作成 tab (name form + templates). It lives outside
+   #mgmtRows, so row re-renders never remove it. */
+.mgmt-top-action{display:flex;margin:0 0 12px}
 /* ループセット テンプレート (Loop mode's Create loop set tab): one button
    per ready-made set name for the current field, split into groups
    under small headings; tapping creates that (empty) set. A name
@@ -7913,7 +7918,8 @@ var songOpts = '<option value="">すべての曲</option>' + loopSongs.map(funct
 body.innerHTML = '<div class="loop-filter-row"><label for="mgmtLoopSongFilter">曲で絞り込む</label><select id="mgmtLoopSongFilter" aria-label="曲で絞り込む">' + songOpts + "</select></div>" +
 '<div id="mgmtRows"></div>';
 } else if (mgmtTab === "practice"){
-body.innerHTML = '<div id="mgmtRows"></div>';
+body.innerHTML = '<div class="mgmt-top-action"><button class="btn primary" type="button" data-act="goto-loopset-create">＋ ループセット作成</button></div>' +
+'<div id="mgmtRows"></div>';
 } else if (mgmtTab === "loopset-create"){
 body.innerHTML = '<div class="mgmt-create"><input id="newPracticeName" type="text" placeholder="新しいループセットの名前（例：苦手なソロ集）" aria-label="新しいループセットの名前"><button class="btn primary" type="button" data-act="pl-create">ループセットを作る</button></div>' + loopSetPresetsHtml();
 } else if (mgmtTab === "setlist-create"){
@@ -7923,7 +7929,8 @@ var islNow = getInitialSetlist();
 var islOpts = '<option value="">自動（「曲リスト」／最初のセットリスト）</option>' + songLists.map(function(l){
 return '<option value="' + esc(l.name) + '"' + (initialSetlistName && islNow && l.id === islNow.id? " selected": "") + ">" + esc(l.name) + "</option>";
 }).join("");
-body.innerHTML = '<div id="mgmtRows"></div>' +
+body.innerHTML = '<div class="mgmt-top-action"><button class="btn primary" type="button" data-act="goto-setlist-create">＋ セットリスト作成</button></div>' +
+'<div id="mgmtRows"></div>' +
 '<div aria-hidden="true" style="border-top:1.5px dashed var(--line2);margin:18px 0 14px"></div>' +
 '<div class="initial-setlist-bar" style="margin-top:0;margin-bottom:0"><label class="isb-label" for="initialSetlistSelect">初期に読み込まれるセットリスト</label>' +
 '<select id="initialSetlistSelect" aria-label="初期に読み込まれるセットリスト">' + islOpts + "</select>" +
@@ -8373,6 +8380,8 @@ tocTarget.scrollIntoView({ behavior: "smooth", block: "start" });
 setTimeout(function(){ tocTarget.classList.add("flash"); setTimeout(function(){ tocTarget.classList.remove("flash"); }, 1800); }, 450);
 }
 }
+else if (act === "goto-loopset-create"){ mgmtTab = "loopset-create"; renderMgmt(); }
+else if (act === "goto-setlist-create"){ mgmtTab = "setlist-create"; renderMgmt(); }
 else if (act === "loop-play"){ playSectionCrossSong(songId, loopId); }
 else if (act === "loop-filter-clear"){ mgmtLoopSongFilter = ""; renderMgmt(); }
 else if (act === "loop-edit"){
