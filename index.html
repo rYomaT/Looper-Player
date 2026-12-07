@@ -295,8 +295,12 @@ body.docked .loop-item:has(.loop-edit){scroll-margin-top:calc(var(--mode-h) + va
 .loop-edit .edit-now-btn{flex:none;white-space:nowrap;min-height:3.2rem;min-width:3.6rem;font-size:1.15rem;font-weight:900;padding:.4rem 1rem}
 .loop-edit .edit-preview-big{width:100%;min-height:3.4rem;font-size:1.12rem;font-weight:900}
 .loop-edit .edit-speed-val{color:var(--ink);font-size:1.02rem}
-.loop-edit .edit-name-inline{font-size:1.08rem;font-weight:800;background:transparent;border:none;border-bottom:2px dashed var(--line2);border-radius:0;padding:.3rem .15rem}
-.loop-edit .edit-name-inline:focus{outline:none;border-bottom:2px solid var(--accent);background:var(--panel2)}
+/* Name and note are edited in place in the loop row (name line /
+   note position), not in the accordion below. */
+.loop-item .edit-name-inline{flex:1;min-width:0;width:auto;font-size:1.08rem;font-weight:800;background:transparent;border:none;border-bottom:2px dashed var(--line2);border-radius:0;padding:.3rem .15rem}
+.loop-item .edit-name-inline:focus{outline:none;border-bottom:2px solid var(--accent);background:var(--panel2)}
+.loop-main .edit-note{width:100%;min-width:0;box-sizing:border-box;font-size:.92rem;line-height:1.5;padding:.45rem .6rem;min-height:3.6rem}
+.loop-main input,.loop-main textarea{user-select:text;-webkit-user-select:text}
 .loop-edit .edit-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
 .loop-edit .edit-actions .btn{flex:1}
 .loop-edit .edit-actions .btn.primary{flex:1.2}
@@ -5526,10 +5530,18 @@ var isLooping = isLoopingSection(sec);
    loop set, then time range, then the note shown in full. The
    buttons stack vertically at the right end, like the panel's
    button column. */
+/* While editing, the draft must exist before the row is built:
+   the name input sits in the name line and the note textarea in
+   the note position, both showing draft values. */
+if (isEditing && (!loopEditDraft || loopEditDraft.id !== sec.id)){
+loopEditDraft = { id: sec.id, name: sec.name, aStr: fmtH(sec.a), bStr: fmtH(sec.b), speedStr: ((sec.speed != null && !isNaN(sec.speed))? Number(sec.speed): speed).toFixed(2), note: sec.note || ""};
+}
+var rowDraft = isEditing? loopEditDraft: null;
 var mainHtml = '<div class="loop-main">' +
-'<div class="loop-name-line" title="押すとこの区間から再生します（長押しで編集）"><span class="loop-color-dot" aria-hidden="true"></span><span class="name">' + esc(sec.name || "") + '</span></div>' +
+'<div class="loop-name-line"' + (isEditing? "": ' title="押すとこの区間から再生します（長押しで編集）"') + '><span class="loop-color-dot" aria-hidden="true"></span>' +
+(isEditing? '<input id="edit-name-' + sec.id + '" class="edit-name edit-name-inline" type="text" value="' + esc(rowDraft.name) + '" placeholder="ループ名" aria-label="名前">': '<span class="name">' + esc(sec.name || "") + '</span>') + '</div>' +
 '<div class="loop-range-line" title="押すとこの区間から再生します（長押しで編集）">' + speedBadge + loopSetHtml + '<span class="range mono">' + fmtH(sec.a) + " 〜 " + fmtH(sec.b) + '</span></div>' +
-(sec.note? '<div class="note">' + esc(sec.note) + "</div>": "") +
+(isEditing? '<textarea id="edit-note-' + sec.id + '" class="edit-note" rows="2" placeholder="例：指が引っかかる" aria-label="ノート（任意）">' + esc(rowDraft.note || "") + '</textarea>': (sec.note? '<div class="note">' + esc(sec.note) + "</div>": "")) +
 '</div>' +
 '<div class="loop-actions"><button class="btn small act-activate' + (isLooping? " loop-off": "") + '" type="button" aria-pressed="' + (isLooping? "true": "false") + '" title="' + (isLooping? "押すとループだけを止めます（曲は止まりません）": "押すとこの区間のループが始まります") + '">' + (isLooping? "ループ OFF": "▶ 有効化") + '</button>' +
 '<button class="btn small act-edit" type="button">' + (isEditing? "閉じる": "編集") + '</button>' +
@@ -5577,34 +5589,27 @@ SPEED_PRESETS.map(function(v){ return '<button class="btn edit-speed-preset" typ
 '<div class="fader-row"><span class="fl">25%</span><input type="range" class="edit-speed-fader" min="0.25" max="2" step="0.01" value="' + curSpeedVal + '" aria-label="再生倍率フェーダー（25%から200%）"><span class="fl">200%</span></div>' +
 '<input type="hidden" class="edit-speed" value="' + curSpeedVal.toFixed(2) + '">' +
 '</div>' +
-'<div><label for="edit-name-' + sec.id + '">名前</label><input id="edit-name-' + sec.id + '" class="edit-name edit-name-inline" type="text" value="' + esc(draft.name) + '" placeholder="ループ名"></div>' +
-'<div><label for="edit-note-' + sec.id + '">ノート（任意）</label><textarea id="edit-note-' + sec.id + '" class="edit-note" rows="3" placeholder="例：指が引っかかる">' + esc(draft.note || "") + '</textarea></div>' +
 '<div class="edit-addlist"><label>ループセットに追加</label><div class="loop-addlist">' + addListBtnsHtml + '</div></div>' +
 '<div class="edit-actions"><button class="btn primary edit-save" type="button">保存する</button><button class="btn edit-cancel" type="button">キャンセル</button></div>';
 item.appendChild(editDiv);
 wireAddList(editDiv, sec);
 function syncDraftFromInputs(){
 if (!loopEditDraft || loopEditDraft.id !== sec.id) return;
-loopEditDraft.name = editDiv.querySelector(".edit-name").value;
+loopEditDraft.name = item.querySelector(".edit-name").value;
 loopEditDraft.aStr = editDiv.querySelector(".edit-a").value;
 loopEditDraft.bStr = editDiv.querySelector(".edit-b").value;
 loopEditDraft.speedStr = editDiv.querySelector(".edit-speed").value;
-loopEditDraft.note = editDiv.querySelector(".edit-note").value;
+loopEditDraft.note = item.querySelector(".edit-note").value;
 }
-editDiv.querySelectorAll("input, textarea").forEach(function(inp){
+item.querySelectorAll("input, textarea").forEach(function(inp){
 inp.addEventListener("input", syncDraftFromInputs);
 inp.addEventListener("change", syncDraftFromInputs);
 });
-/* The name field is inline editing: typing in it updates the name
-   shown on the loop row right away (the value itself is committed
-   by 保存する, like the rest of the form; cancelling restores the
-   row via renderSections). An emptied field falls back to the
-   current name, matching the save handler. */
-var nameInputEl = editDiv.querySelector(".edit-name");
-var rowNameEl = item.querySelector(".loop-name-line .name");
-if (nameInputEl && rowNameEl) nameInputEl.addEventListener("input", function(){
-rowNameEl.textContent = nameInputEl.value.trim() || sec.name || "";
-});
+/* The name input is the row's name line itself and the note
+   textarea sits where the note displays; both commit on 保存する
+   like the rest of the form, and cancelling restores the row via
+   renderSections. An emptied name falls back to the current name
+   in the save handler. */
 // Live: reflect edited times into the player's loop immediately (no save needed).
 // Editing the start plays from the new start; editing the end plays from
 // endPreviewSec (default 3s, changeable in the settings tab) before
@@ -5755,10 +5760,10 @@ if (vals.b <= vals.a){ toast("終了時間は開始時間より後にしてく�
 var dur = getDur();
 if (dur > 0 && vals.b > dur){ toast("終了時間が曲の長さを超えています"); return;}
 var wasActive = isActiveSection(sec);
-var newName = editDiv.querySelector(".edit-name").value.trim() || sec.name;
+var newName = item.querySelector(".edit-name").value.trim() || sec.name;
 sec.name = newName;
 sec.a = vals.a; sec.b = vals.b; sec.speed = vals.speed;
-sec.note = editDiv.querySelector(".edit-note").value.trim();
+sec.note = item.querySelector(".edit-note").value.trim();
 editingLoopId = null; loopEditDraft = null;
 if (wasActive || (loopA != null && loopB != null)){
 // if this loop was the active one, keep player in sync with new values
