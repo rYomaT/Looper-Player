@@ -100,6 +100,26 @@ header.intro p{margin:0;color:var(--ink2);font-size:.97rem;max-width:44em}
 .now-center .artist:empty{display:none}
 .now-center .artist:not(:empty)::before{content:" / ";color:var(--ink2);font-weight:400;white-space:pre}
 @media (max-width:560px){.now-center .title{font-size:1.02rem}.now-center .artist{font-size:.88rem}}
+/* Playing title slide + loop-playing colour. While music actually
+   plays, a "title / artist" that overflows its row slides as one
+   unit: JS measures the overflow, sets --mq-shift / --mq-dur on the
+   row and adds .mq-on only when playing AND overflowing; otherwise
+   the row keeps its normal centred, ellipsised look, and pausing
+   returns it to that static display. While a loop is actually
+   playing, .loop-on turns title, artist and the " / " separator the
+   loop accent colour (--accent) on every player title mirror. */
+@keyframes titleMq{0%,18%{transform:translateX(0)}82%,100%{transform:translateX(calc(-1 * var(--mq-shift,0px)))}}
+.now-center.mq-on{justify-content:flex-start}
+.now-center.mq-on .title,.now-center.mq-on .artist{flex:none;overflow:visible;text-overflow:clip;animation:titleMq var(--mq-dur,6s) ease-in-out infinite alternate;will-change:transform}
+body.docked .dock-title.mq-on{justify-content:flex-start}
+body.docked .dock-title.mq-on .dt-song,body.docked .dock-title.mq-on .dt-artist{flex:none;overflow:visible;text-overflow:clip;animation:titleMq var(--mq-dur,6s) ease-in-out infinite alternate;will-change:transform}
+.mb-info-now.mq-on .mb-info-song,.mb-info-now.mq-on .mb-info-artist{flex:none;overflow:visible;text-overflow:clip;animation:titleMq var(--mq-dur,6s) ease-in-out infinite alternate;will-change:transform}
+.mb-info-now.mq-on .mb-info-time{position:relative;z-index:1;background:var(--panel)}
+.now-center.loop-on .title,.now-center.loop-on .artist,.now-center.loop-on .artist:not(:empty)::before{color:var(--accent)}
+body.docked .dock-title.loop-on .dt-song,body.docked .dock-title.loop-on .dt-artist,body.docked .dock-title.loop-on .dt-artist::before{color:var(--accent)}
+.mb-info-now.loop-on .mb-info-song,.mb-info-now.loop-on .mb-info-artist,.mb-info-now.loop-on .mb-info-artist:not(:empty)::before{color:var(--accent)}
+#compactBar.loop-on .compact-title,#compactBar.loop-on .compact-band{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){.now-center .title,.now-center .artist,body.docked .dock-title .dt-song,body.docked .dock-title .dt-artist,.mb-info-now .mb-info-song,.mb-info-now .mb-info-artist{animation:none!important}}
 .capture-group{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .capture-label{font-weight:900;font-size:.88rem;color:var(--teal);white-space:nowrap}
 .loop-state-btn{white-space:nowrap}
@@ -3686,6 +3706,7 @@ document.querySelectorAll(".speed-fader").forEach(function(f){ f.value = speed;}
 }
 function setLoading(on){ mediaLoading = !!on; syncPlayBtn();}
 function syncPlayBtn(){
+syncTitleFx();
 var btn = $("playBtn");
 var mbIc = $("mbPlayIc"), mbLb = $("mbPlayLb");
 if (mediaLoading){ btn.textContent = "⏳ 読み込み中…"; if (mbIc) mbIc.textContent = "⏳"; if (mbLb) mbLb.textContent = "読込中"; return;}
@@ -3694,6 +3715,78 @@ btn.textContent = playing? "⏸ 一時停止": "▶ 再生";
 if (mbIc) mbIc.textContent = playing? "⏸": "▶";
 if (mbLb) mbLb.textContent = playing? "一時停止": "再生";
 }
+
+/* ---------- Player title slide + loop colour ----------
+   While music is actually playing (isPlaying()), a "title / artist"
+   that overflows its row slides as one unit, keeping the " / "
+   spacing; if it fits it stays centred and still, and when playback
+   pauses everything returns to the normal static ellipsised display.
+   While a loop is actually playing (playing AND loopOn with A–B
+   set), title and artist — separator included — turn the loop accent
+   colour; loop merely preselected, loop ON while paused, or playback
+   without a loop keep the normal colours. Applied to every player
+   title mirror: the main .now-center (#nowTitle / #nowArtist), the
+   docked .dock-title (.dt-song / .dt-artist) and the mobile bottom
+   bar's .mb-info-now (#mbInfoSong / #mbInfoArtist; its time span
+   never slides or recolours), plus the compact bar's colour only.
+   Driven from syncPlayBtn and the 250ms progress tick through a
+   cached key, so the DOM — and the slide animation — is only touched
+   when playing / looping state, title / artist text, language or a
+   row width actually changes, never restarted every tick. Hidden
+   rows (undocked dock title, hidden bottom bar, player in another
+   mode) measure 0 wide, stay static, and are re-measured by the tick
+   as soon as they become visible. With prefers-reduced-motion there
+   is no sliding (static ellipsis); the loop colour still applies. */
+var titleFxKey = null;
+function titleFxPairWidth(titleEl, artistEl){
+var w = 0;
+if (titleEl) w += titleEl.scrollWidth || 0;
+if (artistEl && artistEl.textContent) w += artistEl.scrollWidth || 0;
+return w;
+}
+function titleFxApply(box, avail, natural, playing, looping, reduced){
+if (!box) return;
+box.classList.toggle("loop-on", !!looping);
+var over = natural - avail;
+var on = !!playing && !reduced && avail > 0 && over > 2;
+if (on){
+var shift = Math.ceil(over + 6);
+var dur = Math.max(4, Math.min(30, shift / 50));
+box.style.setProperty("--mq-shift", shift + "px");
+box.style.setProperty("--mq-dur", dur.toFixed(2) + "s");
+box.classList.add("mq-on");
+} else box.classList.remove("mq-on");
+}
+function syncTitleFx(){
+try{
+var playing = isPlaying();
+var looping = !!(playing && loopOn && loopA != null && loopB != null && loopB > loopA);
+var reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var nc = document.querySelector(".now-center");
+var dt = $("dockTitle");
+var mbRow = document.querySelector(".mb-info-now");
+var songKey = currentSong? currentSong.id + "\u0001" + (currentSong.title || "") + "\u0001" + (currentSong.artist || ""): "-";
+var key = [playing? "1": "0", looping? "1": "0", reduced? "1": "0", LANG, songKey,
+nc? nc.clientWidth: 0, dt? dt.clientWidth: 0, mbRow? mbRow.clientWidth: 0,
+document.body.classList.contains("docked")? "1": "0"].join("|");
+if (key === titleFxKey) return;
+titleFxKey = key;
+/* Measure with any running slide removed first, in one synchronous
+   pass, so no intermediate centred / ellipsised frame is painted. */
+[nc, dt, mbRow].forEach(function(b){ if (b) b.classList.remove("mq-on"); });
+void document.body.offsetWidth;
+var cb = $("compactBar"); if (cb) cb.classList.toggle("loop-on", looping);
+if (nc) titleFxApply(nc, nc.clientWidth, titleFxPairWidth($("nowTitle"), $("nowArtist")), playing, looping, reduced);
+if (dt) titleFxApply(dt, Math.max(0, dt.clientWidth - 24), titleFxPairWidth(dt.querySelector(".dt-song"), dt.querySelector(".dt-artist")), playing, looping, reduced);
+if (mbRow){
+var mbA = $("mbInfoArtist"), mbTime = $("mbInfoTime");
+var mbAvail = mbRow.clientWidth - (mbTime? mbTime.offsetWidth: 0) - 6 - (mbA && mbA.textContent? 6: 0);
+titleFxApply(mbRow, Math.max(0, mbAvail), titleFxPairWidth($("mbInfoSong"), mbA), playing, looping, reduced);
+}
+}catch(e){}
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ titleFxKey = null; syncTitleFx(); });
+window.addEventListener("resize", function(){ syncTitleFx(); });
 
 /* ---------- Bottom bar outside Practice ----------
    On phones the bottom control bar is Practice's, but while
@@ -5468,7 +5561,6 @@ editDiv.className = "loop-edit";
    Turning the setting on restores the editable decimal fields. */
 var timeFieldAttrs = timeInputEnabled? 'inputmode="decimal"': 'readonly inputmode="none" aria-readonly="true"';
 editDiv.innerHTML =
-(timeInputEnabled? "": '<p class="time-input-note">⌨ 時間の直接入力はオフです。時間は下の矢印ボタンと「今」で合わせられます（設定の「7. 時間を数字で直接打つ」でオンにできます）</p>') +
 '<div class="edit-time-block">' +
 '<div class="edit-time-head"><label class="edit-time-label" for="edit-a-' + sec.id + '">開始時間</label><input id="edit-a-' + sec.id + '" class="edit-a mono edit-time-input" type="text" ' + timeFieldAttrs + ' value="' + esc(draft.aStr) + '" placeholder="1:23.50"><button class="btn edit-now-btn" type="button" data-now-target="a" aria-label="開始時間を現在の再生位置に設定する">今</button></div>' +
 adjButtonsHtml("a") +
@@ -6464,6 +6556,7 @@ document.body.classList.add("docked"); docked = true;
 document.body.classList.remove("docked"); docked = false;
 stagePh.style.display = "none"; tlPh.style.display = "none";
 }
+syncTitleFx();
 }
 function checkDock(){
 if (typeof uiMode !== "undefined" && uiMode !== "practice"){ setDocked(false); return; }
@@ -6483,6 +6576,7 @@ checkDock();
 /* Progress + loop polling */
 setInterval(function(){
 syncMbInfo();
+syncTitleFx();
 if (!currentSong) return;
 var t = getTime(), d = getDur();
 $("curTime").textContent = fmt(t);
