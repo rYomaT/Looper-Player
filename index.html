@@ -694,11 +694,13 @@ body.docked .mgmt-list-card.sl-expanded .mgmt-list-head{top:calc(var(--mode-h) +
 .mgmt-create{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .mgmt-create input{flex:1;min-width:180px}
 /* Create button pinned at the top of the ループセット / セットリスト
-   tabs: shown whenever the list tab is selected, it jumps to the
-   matching 作成 tab (name form + templates). It lives outside
+   tabs: shown whenever the list tab is selected, it opens the
+   matching creation screen (name form + templates; not a tab of
+   its own). It lives outside
    #mgmtRows, so row re-renders never remove it. */
 .mgmt-top-action{display:flex;margin:0 0 12px}
-/* ループセット テンプレート (Loop mode's Create loop set tab): one button
+/* ループセット テンプレート (Loop mode's loop-set creation screen,
+   reached from the ＋ ループセット作成 button): one button
    per ready-made set name for the current field, split into groups
    under small headings; tapping creates that (empty) set. A name
    whose set already exists shows a ✓ state and tapping it only
@@ -806,8 +808,8 @@ body.docked .settings-group{scroll-margin-top:calc(var(--mode-h) + var(--dock-h)
              setlist (see seedInitialSetlist), and songs are
              switched from there.
    Loops / Songs / Settings: the management screen only,
-             opened on the matching group of tabs （ループ：ループ／ループセット／ループセット作成,
-             曲：曲／曲の追加／セットリスト／セットリスト作成, 設定：設定）; the player, mobile bottom bar and
+             opened on the matching group of tabs （ループ：ループ／ループセット,
+             曲：曲／曲の追加／セットリスト, 設定：設定）; the player, mobile bottom bar and
              the sticky mini-player dock are hidden in these modes. */
 .mode-switch{display:flex;gap:6px;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:6px;box-shadow:var(--shadow);position:sticky;top:0;z-index:72;margin:0 0 8px}
 .mode-btn,.mode-feedback-btn{flex:1 1 0;min-width:0;min-height:3rem;border:1.5px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:10px;font-weight:900;font-size:1rem;display:inline-flex;align-items:center;justify-content:center;gap:.4em;padding:.45rem .3rem}
@@ -1524,11 +1526,9 @@ header.intro{margin-bottom:6px}
 <div class="mgmt-tabs" id="mgmtTabs" role="tablist" aria-label="管理画面の切り替え">
 <button class="btn small" type="button" data-mtab="loops" data-group="loops" aria-selected="true">ループ<span class="mtab-count" data-count-for="loops">(0)</span></button>
 <button class="btn small" type="button" data-mtab="practice" data-group="loops" aria-selected="false">ループセット<span class="mtab-count" data-count-for="practice">(0)</span></button>
-<button class="btn small" type="button" data-mtab="loopset-create" data-group="loops" aria-selected="false">ループセット作成</button>
 <button class="btn small" type="button" data-mtab="songs" data-group="songs" aria-selected="false">曲<span class="mtab-count" data-count-for="songs">(0)</span></button>
 <button class="btn small" type="button" data-mtab="addsong" data-group="songs" aria-selected="false">曲の追加</button>
 <button class="btn small" type="button" data-mtab="setlists" data-group="songs" aria-selected="false">セットリスト<span class="mtab-count" data-count-for="setlists">(0)</span></button>
-<button class="btn small" type="button" data-mtab="setlist-create" data-group="songs" aria-selected="false">セットリスト作成</button>
 <button class="btn small" type="button" data-mtab="settings" data-group="settings" aria-selected="false">設定</button>
 <a class="mgmt-feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSdZlrZsSUKy2ivMJkiGKxWvecZfz8CiM95NM6ad5s1z1aJbxw/viewform" target="_blank" rel="noopener" aria-label="感想・直してほしいところ" title="感想・直してほしいところ">💬 感想</a>
 </div>
@@ -2183,9 +2183,9 @@ var PAIRS = [
 ["新しいループセットの名前（例：苦手なソロ集）", "Name of the new loop set (e.g. Tricky solos)"],
 ["新しいセットリストの名前（例：ライブ用セット）", "Name of the new setlist (e.g. Live set)"],
 ["ループセットはまだありません。上の入力で名前を付けて作ると、各ループの編集画面から、曲をまたいでループを集められます（例：苦手なソロ集、リフ練習）。", "No loop sets yet. Name one above to create it, then gather loops across songs from each loop's edit form (e.g. Tricky solos, Riff practice)."],
-["ループセットはまだありません。「ループセット作成」タブで作ると、各ループの編集画面から、曲をまたいでループを集められます（例：苦手なソロ集、リフ練習）。", "No loop sets yet. Create one in the Create loop set tab, then gather loops across songs from each loop's edit form (e.g. Tricky solos, Riff practice)."],
+["ループセットはまだありません。「＋ ループセット作成」ボタンで作ると、各ループの編集画面から、曲をまたいでループを集められます（例：苦手なソロ集、リフ練習）。", "No loop sets yet. Create one with the ＋ Create loop set button, then gather loops across songs from each loop's edit form (e.g. Tricky solos, Riff practice)."],
 ["ループセットはまだありません。", "No loop sets yet."],
-["「ループ」モードの「ループセット作成」タブで作れます。", "Create one in the Loop mode's Create loop set tab."],
+["「ループ」モードの「ループセット」タブ上部の「＋ ループセット作成」ボタンで作れます。", "Create one with the ＋ Create loop set button at the top of the Loop sets tab in Loop mode."],
 ["ループセットを作成する", "Create a loop set"],
 ["ループセット テンプレート", "Loop set templates"],
 ["技術で分ける", "By technique"],
@@ -2199,7 +2199,7 @@ var PAIRS = [
 ["場面・曲調で分ける", "By scene / mood"],
 ["タップすると、その名前のセットリストが、書かれた曲入りで作られます（曲はサンプルから入ります）。", "Tap a name to create that setlist, pre-filled with the listed songs (the songs come from the samples)."],
 ["」はすでにあります", "' already exists"],
-["セットリストはまだありません。「セットリスト作成」タブで作ると、曲を集めて順番を決められます（例：ライブ用セット、練習用）。曲の追加は「中身を編集」からできます。", "No setlists yet. Create one in the Create setlist tab, then gather songs and set their order (e.g. Live set, Practice). Add songs from 'Edit contents'."],
+["セットリストはまだありません。「＋ セットリスト作成」ボタンで作ると、曲を集めて順番を決められます（例：ライブ用セット、練習用）。曲の追加は「中身を編集」からできます。", "No setlists yet. Create one with the ＋ Create setlist button, then gather songs and set their order (e.g. Live set, Practice). Add songs from 'Edit contents'."],
 ["ループとループセットを編集します", "Edit loops and loop sets"],
 ["曲とセットリストを編集します", "Edit songs and setlists"],
 ["ループ管理：ループとループセットを編集できます。", "Loop management: edit loops and loop sets."],
@@ -6284,7 +6284,7 @@ return '<div class="sp-set-static"><span>「' + esc(l.name) + '」</span><span c
    and create link as the selected-loop panel, but creating here
    only makes the (empty) set — there is no loop to put in it. */
 list.innerHTML = '<p class="sp-sets-empty">ループセットはまだありません。</p>' +
-'<p class="sp-sets-empty">「ループ」モードの「ループセット作成」タブで作れます。</p>' +
+'<p class="sp-sets-empty">「ループ」モードの「ループセット」タブ上部の「＋ ループセット作成」ボタンで作れます。</p>' +
 '<button class="sp-create-link" type="button">ループセットを作成する</button>' +
 '<div class="sp-create-form" hidden>' +
 '<input type="text" class="sp-create-name" placeholder="新しいループセット名（例：苦手なソロ集）" aria-label="新しいループセットの名前">' +
@@ -6367,7 +6367,7 @@ renderSections();
    signature is unchanged while there are no sets, so the opened
    form survives renderSections() cycles until a set exists. */
 list.innerHTML = '<p class="sp-sets-empty">ループセットはまだありません。</p>' +
-'<p class="sp-sets-empty">「ループ」モードの「ループセット作成」タブで作れます。</p>' +
+'<p class="sp-sets-empty">「ループ」モードの「ループセット」タブ上部の「＋ ループセット作成」ボタンで作れます。</p>' +
 '<button class="sp-create-link" type="button">ループセットを作成する</button>' +
 '<div class="sp-create-form" hidden>' +
 '<input type="text" class="sp-create-name" placeholder="新しいループセット名（例：苦手なソロ集）" aria-label="新しいループセットの名前">' +
@@ -7461,7 +7461,7 @@ $("importText").value = "";
    block (see buildExportData / importFromData). */
 var practiceLists = []; // [{id, name, items:[{songId, loopId}]}]
 /* ループセット テンプレートの候補：分野（field）ごとに、グループ
-   （分け方）→ 名前 のリストを持つ。The Create loop set tab shows one
+   （分け方）→ 名前 のリストを持つ。The loop-set creation screen shows one
    field's templates as buttons grouped under small headings;
    tapping a name creates an empty loop set with that name (see
    loopSetPresetsHtml and the pl-preset action). Only "music"
@@ -7496,7 +7496,7 @@ function findPresetRecord(list, enName){ return list.filter(function(l){ return 
 
 /* セットリスト テンプレートの候補：ループセットと同じく分野（field）
    ごとに、グループ（分け方）→ テンプレート（名前＋曲の組み合わせ）
-   のリストを持つ。The Create setlist tab shows one field's templates
+   のリストを持つ。The setlist creation screen shows one field's templates
    as buttons grouped under small headings; tapping one creates a
    setlist with that name, pre-filled with the listed songs. The
    songs are named by title + artist and matched against the sample
@@ -7898,16 +7898,22 @@ function renderMgmt(){
 var body = $("mgmtBody"); if (!body) return;
 parkAddSongForms();
 parkSampleBar();
-/* Sub-tabs are grouped by top mode: ループ mode shows ループ／ループセット／ループセット作成 only,
-   曲 mode shows 曲／曲の追加／セットリスト／セットリスト作成 only, 設定 shows 設定 only. */
+/* Sub-tabs are grouped by top mode: ループ mode shows ループ／ループセット only,
+   曲 mode shows 曲／曲の追加／セットリスト only, 設定 shows 設定 only.
+   The ループセット作成／セットリスト作成 screens are not tabs: they open
+   from the ＋ buttons atop the ループセット／セットリスト lists. */
 var grp = (typeof uiMode !== "undefined" && uiMode)? uiMode: (typeof MTAB_MODE !== "undefined"? MTAB_MODE[mgmtTab]: "loops");
 if (grp === "practice") grp = "loops";
 var titles = { loops: "🔁 ループ", songs: "♫ 曲", settings: "⚙ 設定" };
 var descs = { loops: "ループ管理：ループとループセットを編集できます。", songs: "曲管理：曲とセットリストを編集できます。", settings: "設定：各種設定と使い方・解説です。" };
 var ttl = $("mgmtTitle"); if (ttl){ ttl.textContent = titles[grp] || titles.loops; }
 var dsc = $("mgmtDesc"); if (dsc) dsc.textContent = descs[grp] || descs.loops;
+/* Creation screens are not tabs of their own: they are reached from
+   the ＋ buttons atop the ループセット / セットリスト lists, so the
+   parent list tab stays highlighted while creating. */
+var selTab = mgmtTab === "loopset-create"? "practice": (mgmtTab === "setlist-create"? "setlists": mgmtTab);
 document.querySelectorAll(".mgmt-tabs .btn").forEach(function(b){
-b.setAttribute("aria-selected", b.getAttribute("data-mtab") === mgmtTab? "true": "false");
+b.setAttribute("aria-selected", b.getAttribute("data-mtab") === selTab? "true": "false");
 var g = b.getAttribute("data-group");
 b.style.display = (!g || g === grp)? "": "none";
 });
@@ -7990,7 +7996,7 @@ return '<div class="mgmt-row"><span class="loop-color-dot" style="background:hsl
 }
 /* ループセット テンプレート： the current field's ready-made names
    (LOOP_SET_PRESETS, grouped by field for future expansion) as
-   buttons under the Create loop set tab's create form, split into the
+   buttons under the loop-set creation screen's create form, split into the
    field's groups with a small heading per group. Only the names the
    user taps are created — nothing is added in bulk. A name whose set
    already exists is marked ✓; tapping it creates nothing and the
@@ -8013,7 +8019,7 @@ return '<div class="pl-presets"><div class="pl-presets-title">ループセット
 }
 /* セットリスト テンプレート: the same shape as the loop-set
    templates above (same classes, same ✓-when-it-exists handling),
-   under the Create setlist tab's create form. Tapping one creates
+   under the setlist creation screen's create form. Tapping one creates
    a setlist with that name, pre-filled with the template's songs
    (see the sl-preset action); a name whose setlist already exists
    is marked ✓ and tapping it only reports the duplicate. The canonical
@@ -8070,7 +8076,7 @@ html += '<div class="mgmt-queue"><strong>▶ 連続練習中：「' + esc(q.name
 '<p class="hint" style="margin:0 0 10px">各ループを' + PRACTICE_REPEATS + '回繰り返すと、自動で次へ進みます。別のループを手動で選ぶと連続練習は止まります。</p>';
 }
 if (!practiceLists.length){
-html += '<p class="mgmt-empty">ループセットはまだありません。「ループセット作成」タブで作ると、各ループの編集画面から、曲をまたいでループを集められます（例：苦手なソロ集、リフ練習）。</p>';
+html += '<p class="mgmt-empty">ループセットはまだありません。「＋ ループセット作成」ボタンで作ると、各ループの編集画面から、曲をまたいでループを集められます（例：苦手なソロ集、リフ練習）。</p>';
 return html;
 }
 html += practiceLists.map(function(l){
@@ -8103,7 +8109,7 @@ return head + body + "</div></div>";
 return html;
 }
 function mgmtSetlistHtml(){
-if (!songLists.length) return '<p class="mgmt-empty">セットリストはまだありません。「セットリスト作成」タブで作ると、曲を集めて順番を決められます（例：ライブ用セット、練習用）。曲の追加は「中身を編集」からできます。</p>';
+if (!songLists.length) return '<p class="mgmt-empty">セットリストはまだありません。「＋ セットリスト作成」ボタンで作ると、曲を集めて順番を決められます（例：ライブ用セット、練習用）。曲の追加は「中身を編集」からできます。</p>';
 /* The initial setlist （初期に読み込まれるセットリスト) is shown first. */
 var orderedLists = songLists.slice();
 var islHead = getInitialSetlist();
@@ -8839,7 +8845,7 @@ document.querySelectorAll(".mgmt-tabs .btn").forEach(function(b){
 b.addEventListener("click", function(){
 mgmtTab = b.getAttribute("data-mtab"); renderMgmt();
 /* Keep the top mode bar in sync with the management tabs: each tab
-   belongs to a mode （ループ／ループセット／ループセット作成→ループ, 曲／曲の追加／セットリスト／セットリスト作成→曲, 設定→設定）. */
+   belongs to a mode （ループ／ループセット→ループ, 曲／曲の追加／セットリスト→曲, 設定→設定）. */
 var mFor = MTAB_MODE[mgmtTab];
 if (mFor && mFor !== uiMode) setMode(mFor, { noScroll: true });
 });
@@ -8857,8 +8863,8 @@ renderMgmt();
    🎤 キャプチャ button) is an everyday action, always available
    on the practice screen.
    Loops / Songs / Settings: the management screen only,
-   opened on the tab group matching the mode （ループ→ループ／ループセット／ループセット作成,
-   曲→曲／曲の追加／セットリスト／セットリスト作成, 設定→設定）; entering one also undocks the sticky mini player and
+   opened on the tab group matching the mode （ループ→ループ／ループセット,
+   曲→曲／曲の追加／セットリスト, 設定→設定）; entering one also undocks the sticky mini player and
    hides the mobile bottom bar (both are player controls). The
    management screen keeps its own grouped tab bar, and the two stay in
    sync: picking a management tab selects its mode. */
