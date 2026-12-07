@@ -1713,7 +1713,10 @@ return raw? JSON.parse(raw): null;
 } catch(e){ return null; }
 },
 save: function(data){
-try { localStorage.setItem(key, JSON.stringify(data)); return true; }
+/* Read-back verified: some environments (in-app / partitioned
+   storage) accept a setItem call yet do not actually keep the
+   value. Only a byte-identical read-back counts as saved. */
+try { var s = JSON.stringify(data); localStorage.setItem(key, s); return localStorage.getItem(key) === s; }
 catch(e){ return false; }
 },
 remove: function(){
@@ -1727,7 +1730,7 @@ loadRaw: function(){
 try { return localStorage.getItem(key); } catch(e){ return null; }
 },
 saveRaw: function(raw){
-try { localStorage.setItem(key, String(raw)); return true; }
+try { var s = String(raw); localStorage.setItem(key, s); return localStorage.getItem(key) === s; }
 catch(e){ return false; }
 }
 };
@@ -9123,8 +9126,10 @@ initialSetlistName: initialSetlistName
    list of the same name or are synthesized with deterministic ids
    derived from name + content, and dormant sample songs are
    emitted from dormantSongs. The payload is validated with
-   validateV2 before it is returned; on failure this returns null
-   (and logs), and the caller must not write anything. */
+   validateV2 before it is returned; on failure a repaired copy is
+   tried (see repairV2Payload), and only when that fails too does
+   this return null (and log), in which case the caller must not
+   write anything. */
 function buildLocalDataV2(){
 var builtSongs = songs.map(v2SongEntity);
 Object.keys(dormantSongs).forEach(function(id){
@@ -9191,6 +9196,16 @@ initialSetlistId: initialSetlistIdNow()
 };
 var chk = validateV2(data);
 if (!chk.ok){
+/* Self-healing save: one rotten reference in the live state must
+   not block EVERY save (the failure toast blamed the browser
+   storage even when storage was fine). Repair a copy of the
+   payload — only the entries validateV2 rejects — and save that
+   when the repaired payload validates. */
+var repaired = repairV2Payload(data);
+if (repaired && validateV2(repaired).ok){
+if (typeof console !== "undefined" && console.warn) console.warn("buildLocalDataV2: payload failed validation; saving a repaired payload instead.", chk.errors);
+return repaired;
+}
 if (typeof console !== "undefined" && console.error) console.error("buildLocalDataV2: payload failed validation; not saving.", chk.errors);
 return null;
 }
@@ -9208,6 +9223,24 @@ if (startupHalted || !lsRestored) return false;
 if (!autoSave && !force) return false;
 var data = buildLocalDataV2();
 var ok = !!data && PersistenceV2.save(data);
+if (!ok && data){
+/* The write was refused (storage full or blocked). The startup
+   migration's transient keys (staging / previous) and the legacy
+   v1 key can hold up to three extra copies of the payload between
+   them; free them and retry before giving up — writeLocal only
+   runs after a successful restore, so the v1 data already lives,
+   migrated, in the payload being saved. As a final resort the v1
+   backup goes too, for the same reason. */
+try { localStorage.removeItem(PersistenceV2Staging.key); } catch(e){}
+try { localStorage.removeItem(PersistenceV2Previous.key); } catch(e){}
+try { localStorage.removeItem(Persistence.key); } catch(e){}
+ok = PersistenceV2.save(data);
+if (!ok){
+try { localStorage.removeItem(PersistenceV1Backup.key); } catch(e){}
+try { localStorage.removeItem(V1_BACKUP_META_KEY); } catch(e){}
+ok = PersistenceV2.save(data);
+}
+}
 if (ok){ saveFailWarned = false; return true; }
 if (!saveFailWarned){
 saveFailWarned = true;
@@ -9584,6 +9617,141 @@ if (data.currentSongId !== undefined && data.currentSongId !== null && (!isStr(d
 if (data.initialSetlistId !== undefined && data.initialSetlistId !== null && (!isStr(data.initialSetlistId) || !listIds[data.initialSetlistId])) err("initialSetlistId does not reference a setlist");
 if (data.initialListSeeded !== undefined && typeof data.initialListSeeded !== "boolean") err("initialListSeeded must be a boolean");
 return { ok: errors.length === 0, errors: errors };
+}
+/* repairV2Payload(data) — last-resort self-healing for the SAVE path
+   only (never used on load: a stored payload that fails validation
+   still halts startup untouched, exactly as before). One rotten
+   reference in the LIVE state — a loop-set item left pointing at a
+   deleted loop, a comment whose parent is gone, a duplicated id —
+   used to make buildLocalDataV2 return null, so EVERY save failed
+   with the storage warning even though the storage itself was fine
+   and the other 99% of the data was good. The repair works on a
+   copy and only touches what validateV2 would reject: text fields
+   are coerced to strings, malformed or duplicated ids are re-minted
+   deterministically (references are rewritten through the remap),
+   entities whose song is gone and loops that span no real interval
+   are dropped, dangling comment parents become null, list items /
+   setlist entries / currentSongId / initialSetlistId that resolve
+   nowhere are filtered out or nulled, and stamps are normalised.
+   The caller re-validates the result and saves only if it passes. */
+function repairV2Payload(data){
+if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+function str(x){ return typeof x === "string"? x: (x == null? "": String(x)); }
+function stamp(e){
+if (e.createdAt !== undefined && e.createdAt !== null && typeof e.createdAt !== "string") e.createdAt = null;
+if (e.createdAtEstimated !== undefined && typeof e.createdAtEstimated !== "boolean") e.createdAtEstimated = !!e.createdAtEstimated;
+}
+function freshId(prefix, seed, used){
+var base = prefix + v2Hash53("repair\n" + seed);
+var id = base, n = 2;
+while (used[id]){ id = base + "-" + n; n++; }
+used[id] = true;
+return id;
+}
+var out = {};
+Object.keys(data).forEach(function(k){ out[k] = data[k]; });
+out.v = 2;
+if (out.savedAt !== undefined && out.savedAt !== null && typeof out.savedAt !== "string") out.savedAt = null;
+if (out.initialListSeeded !== undefined && typeof out.initialListSeeded !== "boolean") out.initialListSeeded = !!out.initialListSeeded;
+/* Songs first: every other reference resolves through them. */
+var songRemap = {}, songIds = {}, songs = [];
+(Array.isArray(data.songs)? data.songs: []).forEach(function(s, i){
+if (!s || typeof s !== "object") return;
+var e = { id: s.id, title: str(s.title), artist: str(s.artist), type: str(s.type), url: str(s.url),
+createdAt: s.createdAt != null? s.createdAt: null, createdAtEstimated: !!s.createdAtEstimated };
+if (s.sample !== undefined) e.sample = !!s.sample;
+if (typeof e.id !== "string" || e.id.indexOf("sng_") !== 0 || songIds[e.id]){
+var nid = freshId("sng_", "song\n" + i + "\n" + e.url + "\n" + e.title, songIds);
+if (typeof s.id === "string" && !songRemap[s.id]) songRemap[s.id] = nid;
+e.id = nid;
+} else songIds[e.id] = true;
+stamp(e);
+songs.push(e);
+});
+function mapSong(id){ return (typeof id === "string" && songRemap[id])? songRemap[id]: id; }
+var loopIds = {}, loopSong = {}, loops = [];
+(Array.isArray(data.loops)? data.loops: []).forEach(function(l, i){
+if (!l || typeof l !== "object") return;
+var sid = mapSong(l.songId);
+if (typeof sid !== "string" || !songIds[sid]) return;
+if (typeof l.a !== "number" || !isFinite(l.a) || typeof l.b !== "number" || !isFinite(l.b) || l.b <= l.a) return;
+var e = { id: l.id, songId: sid, name: str(l.name), a: l.a, b: l.b, note: str(l.note),
+speed: (typeof l.speed === "number" && isFinite(l.speed))? l.speed: null,
+createdAt: l.createdAt != null? l.createdAt: null, createdAtEstimated: !!l.createdAtEstimated };
+if (typeof e.id !== "string" || e.id.indexOf("lop_") !== 0 || loopIds[e.id]){
+e.id = freshId("lop_", "loop\n" + i + "\n" + sid + "\n" + e.name + "\n" + e.a + "\n" + e.b, loopIds);
+} else loopIds[e.id] = true;
+loopSong[e.id] = sid;
+stamp(e);
+loops.push(e);
+});
+var commentRemap = {}, commentIds = {}, comments = [];
+(Array.isArray(data.comments)? data.comments: []).forEach(function(c, i){
+if (!c || typeof c !== "object") return;
+var sid = mapSong(c.songId);
+if (typeof sid !== "string" || !songIds[sid]) return;
+var e = { id: c.id, songId: sid, time: typeof c.time === "number"? c.time: null, name: str(c.name), text: str(c.text),
+parentId: c.parentId != null? c.parentId: null,
+createdAt: c.createdAt != null? c.createdAt: null, createdAtEstimated: !!c.createdAtEstimated };
+if (typeof e.id !== "string" || e.id.indexOf("cmt_") !== 0 || commentIds[e.id]){
+var nid = freshId("cmt_", "comment\n" + i + "\n" + sid + "\n" + e.name + "\n" + e.text, commentIds);
+if (typeof c.id === "string" && !commentRemap[c.id]) commentRemap[c.id] = nid;
+e.id = nid;
+} else commentIds[e.id] = true;
+stamp(e);
+comments.push(e);
+});
+comments.forEach(function(e){
+if (e.parentId != null){
+var p = (typeof e.parentId === "string" && commentRemap[e.parentId])? commentRemap[e.parentId]: e.parentId;
+e.parentId = (typeof p === "string" && commentIds[p] && p !== e.id)? p: null;
+}
+});
+var setIds = {}, practiceLists = [];
+(Array.isArray(data.practiceLists)? data.practiceLists: []).forEach(function(pl, i){
+if (!pl || typeof pl !== "object") return;
+var items = [];
+(Array.isArray(pl.items)? pl.items: []).forEach(function(it){
+if (!it || typeof it !== "object") return;
+var sid = mapSong(it.songId);
+if (typeof sid !== "string" || !songIds[sid]) return;
+if (typeof it.loopId !== "string" || !loopIds[it.loopId] || loopSong[it.loopId] !== sid) return;
+if (items.some(function(y){ return y.songId === sid && y.loopId === it.loopId; })) return;
+items.push({ songId: sid, loopId: it.loopId });
+});
+var e = { id: pl.id, name: str(pl.name), items: items,
+createdAt: pl.createdAt != null? pl.createdAt: null, createdAtEstimated: !!pl.createdAtEstimated };
+if (typeof e.id !== "string" || e.id.indexOf("lps_") !== 0 || setIds[e.id]){
+e.id = freshId("lps_", "loopset\n" + i + "\n" + e.name, setIds);
+} else setIds[e.id] = true;
+stamp(e);
+practiceLists.push(e);
+});
+var listIds = {}, songLists = [];
+(Array.isArray(data.songLists)? data.songLists: []).forEach(function(sl, i){
+if (!sl || typeof sl !== "object") return;
+var ids = [];
+(Array.isArray(sl.songIds)? sl.songIds: []).forEach(function(sid0){
+var sid = mapSong(sid0);
+if (typeof sid === "string" && songIds[sid] && ids.indexOf(sid) < 0) ids.push(sid);
+});
+var e = { id: sl.id, name: str(sl.name), songIds: ids,
+createdAt: sl.createdAt != null? sl.createdAt: null, createdAtEstimated: !!sl.createdAtEstimated };
+if (typeof e.id !== "string" || e.id.indexOf("stl_") !== 0 || listIds[e.id]){
+e.id = freshId("stl_", "setlist\n" + i + "\n" + e.name, listIds);
+} else listIds[e.id] = true;
+stamp(e);
+songLists.push(e);
+});
+out.songs = songs;
+out.loops = loops;
+out.comments = comments;
+out.practiceLists = practiceLists;
+out.songLists = songLists;
+var cur = mapSong(data.currentSongId);
+out.currentSongId = (typeof cur === "string" && songIds[cur])? cur: null;
+out.initialSetlistId = (typeof data.initialSetlistId === "string" && listIds[data.initialSetlistId])? data.initialSetlistId: null;
+return out;
 }
 /* Structural deep equality for JSON-shaped values (key order
    insensitive). Used by the startup migration's read-back
