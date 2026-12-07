@@ -296,9 +296,21 @@ body.docked .loop-item:has(.loop-edit){scroll-margin-top:calc(var(--mode-h) + va
 .loop-edit .edit-preview-big{width:100%;min-height:3.4rem;font-size:1.12rem;font-weight:900}
 .loop-edit .edit-speed-val{color:var(--ink);font-size:1.02rem}
 /* Name and note are edited in place in the loop row (name line /
-   note position), not in the accordion below. */
+   note position), never in the accordion below — the .loop-edit
+   form holds no name / note fields in any state. While editing,
+   each first shows as plain text; tapping the name text swaps
+   the name line for an inline input, and tapping the note text
+   (or the add-note placeholder) swaps the note position for an
+   inline textarea. Each activates independently and stays a
+   field until Save / Cancel. */
 .loop-item .edit-name-inline{flex:1;min-width:0;width:auto;font-size:1.08rem;font-weight:800;background:transparent;border:none;border-bottom:2px dashed var(--line2);border-radius:0;padding:.3rem .15rem}
 .loop-item .edit-name-inline:focus{outline:none;border-bottom:2px solid var(--accent);background:var(--panel2)}
+.loop-item .name-trigger{flex:1;min-width:0;background:transparent;border:none;border-bottom:1.5px dashed var(--line2);border-radius:0;padding:.15rem .15rem;color:var(--ink);text-align:left}
+.loop-item .name-trigger:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.loop-item .note-trigger{display:block;width:100%;background:transparent;border:none;border-radius:0;padding:.1rem .15rem;color:var(--ink2);font-size:.85rem;line-height:1.55;white-space:pre-wrap;word-break:break-word;text-align:left;min-height:0}
+.loop-item .note-trigger:hover{color:var(--ink)}
+.loop-item .note-add-trigger{display:block;width:100%;background:transparent;border:1.5px dashed var(--line2);border-radius:8px;padding:.35rem .6rem;color:var(--ink2);font-size:.85rem;text-align:left;opacity:.8}
+.loop-item .note-add-trigger:hover{opacity:1;color:var(--accent);border-color:var(--accent)}
 .loop-main .edit-note{width:100%;min-width:0;box-sizing:border-box;font-size:.92rem;line-height:1.5;padding:.45rem .6rem;min-height:3.6rem}
 .loop-main input,.loop-main textarea{user-select:text;-webkit-user-select:text}
 .loop-edit .edit-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
@@ -694,7 +706,22 @@ body.docked .mgmt-list-card.sl-expanded .mgmt-list-head{top:calc(var(--mode-h) +
 .mgmt-queue{border:1.5px solid var(--teal);background:var(--teal-soft);border-radius:12px;padding:10px 12px;margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .loop-addlist{width:100%;border-top:1.5px dashed var(--line2);padding-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .loop-addlist input{flex:1;min-width:140px;width:auto}
-.loop-edit .edit-addlist .loop-addlist{border-top:none;padding-top:2px}
+/* Loop-set picking in the loop edit form: one compact button plus
+   the current membership summary — the toggle list itself lives
+   in the #loopSetPopup modal, so the accordion stays short. */
+.loop-edit .edit-setpick{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.loop-edit .edit-setpick-btn{flex:none}
+.loop-edit .edit-setpick-summary{min-width:0}
+.lsp-card{max-width:24em;max-height:86vh;overflow:auto}
+.lsp-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.lsp-title{margin:0;font-size:1.05rem;font-weight:900;flex:1;min-width:0}
+.lsp-loop{margin:0 0 10px;font-size:.88rem;color:var(--ink2);font-weight:700}
+.lsp-list{border-top:none;padding-top:0;margin-bottom:12px}
+.lsp-empty{margin:0 0 12px;font-size:.88rem;color:var(--ink2);line-height:1.55}
+.lsp-create{display:flex;gap:6px;align-items:center;margin-bottom:12px}
+.lsp-create input{flex:1;min-width:0;width:auto}
+.lsp-create .btn{flex:none}
+.lsp-done{width:100%}
 /* A loop-set pick button for a set the loop already belongs to is a
    toggle, not a disabled "added" label: it stays tappable, shows the
    teal in-set state, and tapping it removes the loop from that set. */
@@ -1601,6 +1628,17 @@ header.intro{margin-bottom:6px}
 </div>
 </div>
 
+<div class="confirm-overlay" id="loopSetPopup" hidden>
+<div class="confirm-card lsp-card" role="dialog" aria-modal="true" aria-labelledby="lspTitle">
+<div class="lsp-head"><h3 class="lsp-title" id="lspTitle">ループセットを選択</h3><button class="btn small" id="lspClose" type="button" aria-label="閉じる">✕</button></div>
+<p class="lsp-loop" id="lspLoop"></p>
+<div class="loop-addlist lsp-list" id="lspList"></div>
+<p class="lsp-empty" id="lspEmpty" hidden></p>
+<div class="lsp-create"><input type="text" id="lspNewName" placeholder="新しいループセット名（例：苦手なソロ集）" aria-label="新しいループセットの名前"><button class="btn small primary" id="lspCreate" type="button">作って追加</button></div>
+<button class="btn lsp-done" id="lspDone" type="button">閉じる</button>
+</div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -2172,6 +2210,8 @@ var PAIRS = [
 ["曲を選ぶと、その曲のループがここに並びます。", "Pick a song and its loops will line up here."],
 ["この曲のループはまだありません。「🎤 キャプチャ」で作ると、ここからすぐ編集できます。", "No loops for this song yet. Make one with '🎤 Capture', and you can edit it right from here."],
 ["タップで名前を変更", "Tap to rename"],
+["タップでノートを編集", "Tap to edit the note"],
+["ノートを追加", "Add a note"],
 ["下部メニューのキャプチャボタン各種を押してループ期間を指定してください。", "Use the capture buttons in the bottom menu to set a loop range."],
 ["書き出しファイルを読み込んで以前のループ、セットリストを読み込み", "Or import an export file to bring back earlier loops and setlists"],
 ["書き出しファイルは、保存したループやセットリスト（曲のリスト）をテキストファイル（looper-export.txt）として保存したものです。あとで読み込むと、以前のループやセットリストをそのまま復元できます。", "An export file is a text file (looper-export.txt) holding your saved loops and setlists (song lists). Import it later to restore those loops and setlists exactly as they were."],
@@ -5479,10 +5519,88 @@ var names = loopSetNamesOf(sec);
 if (!names.length) return '<span class="loop-set-tags" aria-label="ループセット"><span class="loop-set-none">未設定</span></span>';
 return '<span class="loop-set-tags" aria-label="ループセット">' + names.map(function(nm){ return '<span class="loop-set-tag">' + esc(nm) + '</span>'; }).join("") + '</span>';
 }
+/* Loop-set picker popup for the loop edit form. The accordion only
+   carries a compact 「ループセットを選択」 button plus the current
+   membership summary; the toggle list and the create-a-set form
+   live in the #loopSetPopup modal. loopSetPopupKey ("songId/loopId")
+   remembers which loop the popup belongs to across
+   renderSections() rebuilds: toggling a set re-renders the list,
+   then renderLoopSetPopup() refreshes the popup in place, so both
+   the edit form (its draft is kept in loopEditDraft by the input
+   listeners) and the popup stay open with updated states. */
+var loopSetPopupKey = null;
+function openLoopSetPopup(songId, loopId){
+loopSetPopupKey = songId + "/" + loopId;
+renderLoopSetPopup();
+}
+function closeLoopSetPopup(){
+loopSetPopupKey = null;
+var ov = $("loopSetPopup");
+if (ov) ov.hidden = true;
+}
+function renderLoopSetPopup(){
+var ov = $("loopSetPopup");
+if (!ov) return;
+if (!loopSetPopupKey){ ov.hidden = true; return; }
+var parts = loopSetPopupKey.split("/");
+var sec = (currentSong && currentSong.id === parts[0])? findSection(parts[0], parts[1]): null;
+if (!sec){ closeLoopSetPopup(); return; }
+var loopEl = $("lspLoop");
+if (loopEl) loopEl.textContent = (LANG === "en")? "Loop \"" + (sec.name || "") + "\"": "ループ「" + (sec.name || "") + "」";
+var emptyEl = $("lspEmpty");
+if (emptyEl){
+emptyEl.hidden = practiceLists.length > 0;
+emptyEl.textContent = (LANG === "en")? "No loop sets yet. Create one below and this loop will be added to it.": "ループセットはまだありません。下の入力で作ると、このループが入ります。";
+}
+var listEl = $("lspList");
+if (listEl){
+listEl.innerHTML = practiceLists.map(function(l){
+var has = l.items.some(function(it){ return it.songId === parts[0] && it.loopId === parts[1]; });
+return '<button class="btn small addlist-pick' + (has? " in-set": "") + '" type="button" data-list="' + l.id + '" aria-pressed="' + (has? "true": "false") + '" title="' + (has? "押すとこのループセットから外します": "押すとこのループセットに追加します") + '">「' + esc(l.name) + '」' + (has? "から外す": "") + "</button>";
+}).join("");
+listEl.querySelectorAll(".addlist-pick").forEach(function(b){
+b.addEventListener("click", function(){
+var listId = b.getAttribute("data-list");
+var list = practiceLists.filter(function(l){ return l.id === listId; })[0];
+var has = !!(list && list.items.some(function(it){ return it.songId === parts[0] && it.loopId === parts[1]; }));
+if (has) removeLoopFromPracticeList(listId, parts[0], parts[1]);
+else addLoopToPracticeList(listId, parts[0], parts[1]);
+renderSections();
+renderLoopSetPopup();
+});
+});
+}
+ov.hidden = false;
+}
+(function(){
+var ov = $("loopSetPopup"), closeBtn = $("lspClose"), doneBtn = $("lspDone"), createBtn = $("lspCreate"), nameInput = $("lspNewName");
+function doCreate(){
+if (!loopSetPopupKey) return;
+var parts = loopSetPopupKey.split("/");
+var nm = nameInput? nameInput.value.trim(): "";
+if (!nm){ toast("ループセットの名前を入れてください"); return; }
+var nst = nativeStamp();
+var nl = { id: mintId("lps_"), name: nm, items: [], createdAt: nst.createdAt, createdAtEstimated: nst.createdAtEstimated };
+practiceLists.push(nl);
+addLoopToPracticeList(nl.id, parts[0], parts[1]);
+renderSections();
+renderLoopSetPopup();
+if (nameInput) nameInput.value = "";
+}
+if (createBtn) createBtn.addEventListener("click", doCreate);
+if (nameInput) nameInput.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); doCreate(); } });
+if (closeBtn) closeBtn.addEventListener("click", closeLoopSetPopup);
+if (doneBtn) doneBtn.addEventListener("click", closeLoopSetPopup);
+if (ov) ov.addEventListener("click", function(e){ if (e.target === ov) closeLoopSetPopup(); });
+document.addEventListener("keydown", function(e){ if (e.key === "Escape" && ov && !ov.hidden) closeLoopSetPopup(); });
+})();
 function renderSections(){
 var list = $("loopList"); if (!list) return;
 renderEdgePanel();
 renderSetPanel();
+/* The picker popup belongs to the open edit form: once that form
+   is gone (saved / cancelled / another song), the popup closes. */
+if (loopSetPopupKey && loopSetPopupKey !== ((currentSong? currentSong.id: "") + "/" + (editingLoopId || ""))) closeLoopSetPopup();
 saveLocal();
 list.innerHTML = "";
 if (!currentSong){ list.innerHTML = '<p class="loop-empty">曲を選ぶと、その曲に保存したループが表示されます。</p>'; refreshSongBadges(); return;}
@@ -5493,31 +5611,6 @@ if (!all.length){ list.innerHTML = '<p class="loop-empty">下部メニューの�
 '<p>読み込み方：管理画面の「設定」タブ（13. 書き出し・読み込み）の「📂 ファイルから読み込む」ボタンから書き出しファイルを選ぶか、書き出したテキストを貼り付けて読み込んでください。</p>' +
 '<p>普段はブラウザに自動保存されるので、読み込みが必要なのは、バックアップから戻すときや、別のサイト（GitHub Pages版など）へ引っ越すときです。</p></details>'; refreshSongBadges(); return;}
 var secs = visibleSections();
-/* Wire an add-to-saved-loop-list control block (pick buttons + create
-   a new list and add). Used by the edit form's add-to-list section:
-   adding a loop to a list happens at edit time, not from the loop row. */
-function wireAddList(root, sec){
-root.querySelectorAll(".addlist-pick").forEach(function(b){
-b.addEventListener("click", function(){
-var listId = b.getAttribute("data-list");
-var list = practiceLists.filter(function(l){ return l.id === listId; })[0];
-var has = !!(list && list.items.some(function(it){ return it.songId === currentSong.id && it.loopId === sec.id; }));
-if (has) removeLoopFromPracticeList(listId, currentSong.id, sec.id);
-else addLoopToPracticeList(listId, currentSong.id, sec.id);
-renderSections();
-});
-});
-var createBtn = root.querySelector(".addlist-create");
-if (createBtn) createBtn.addEventListener("click", function(){
-var nm = root.querySelector(".addlist-new-name").value.trim();
-if (!nm){ toast("ループセットの名前を入れてください"); return;}
-var nst = nativeStamp();
-var nl = { id: mintId("lps_"), name: nm, items: [], createdAt: nst.createdAt, createdAtEstimated: nst.createdAtEstimated };
-practiceLists.push(nl);
-addLoopToPracticeList(nl.id, currentSong.id, sec.id);
-renderSections();
-});
-}
 secs.forEach(function(sec){
 var item = document.createElement("div");
 item.className = "loop-item" + (isActiveSection(sec)? " active": "");
@@ -5530,37 +5623,61 @@ var isLooping = isLoopingSection(sec);
    loop set, then time range, then the note shown in full. The
    buttons stack vertically at the right end, like the panel's
    button column. */
-/* While editing, the draft must exist before the row is built:
-   the name input sits in the name line and the note textarea in
-   the note position, both showing draft values. */
+/* While editing, the draft must exist before the row is built.
+   The name and note first render as TEXT in their usual spots
+   (name line / note position); nameActive / noteActive in the
+   draft record which one the user has tapped into a field.
+   Tapping one swaps only that spot for its inline field. */
 if (isEditing && (!loopEditDraft || loopEditDraft.id !== sec.id)){
-loopEditDraft = { id: sec.id, name: sec.name, aStr: fmtH(sec.a), bStr: fmtH(sec.b), speedStr: ((sec.speed != null && !isNaN(sec.speed))? Number(sec.speed): speed).toFixed(2), note: sec.note || ""};
+loopEditDraft = { id: sec.id, name: sec.name, aStr: fmtH(sec.a), bStr: fmtH(sec.b), speedStr: ((sec.speed != null && !isNaN(sec.speed))? Number(sec.speed): speed).toFixed(2), note: sec.note || "", nameActive: false, noteActive: false };
 }
 var rowDraft = isEditing? loopEditDraft: null;
+var nameHtml;
+if (!isEditing) nameHtml = '<span class="name">' + esc(sec.name || "") + '</span>';
+else if (rowDraft.nameActive) nameHtml = '<input id="edit-name-' + sec.id + '" class="edit-name edit-name-inline" type="text" value="' + esc(rowDraft.name) + '" placeholder="ループ名" aria-label="名前">';
+else nameHtml = '<button class="name name-trigger" type="button" title="タップで名前を変更" aria-label="「' + esc(rowDraft.name || "") + '」の名前を変更">' + esc(rowDraft.name || "") + '</button>';
+var noteHtml;
+if (!isEditing) noteHtml = (sec.note? '<div class="note">' + esc(sec.note) + "</div>": "");
+else if (rowDraft.noteActive) noteHtml = '<textarea id="edit-note-' + sec.id + '" class="edit-note" rows="2" placeholder="例：指が引っかかる" aria-label="ノート（任意）">' + esc(rowDraft.note || "") + '</textarea>';
+else if (rowDraft.note) noteHtml = '<button class="note note-trigger" type="button" title="タップでノートを編集">' + esc(rowDraft.note) + '</button>';
+else noteHtml = '<button class="note-add-trigger" type="button" title="タップでノートを編集">ノートを追加</button>';
 var mainHtml = '<div class="loop-main">' +
 '<div class="loop-name-line"' + (isEditing? "": ' title="押すとこの区間から再生します（長押しで編集）"') + '><span class="loop-color-dot" aria-hidden="true"></span>' +
-(isEditing? '<input id="edit-name-' + sec.id + '" class="edit-name edit-name-inline" type="text" value="' + esc(rowDraft.name) + '" placeholder="ループ名" aria-label="名前">': '<span class="name">' + esc(sec.name || "") + '</span>') + '</div>' +
+nameHtml + '</div>' +
 '<div class="loop-range-line" title="押すとこの区間から再生します（長押しで編集）">' + speedBadge + loopSetHtml + '<span class="range mono">' + fmtH(sec.a) + " 〜 " + fmtH(sec.b) + '</span></div>' +
-(isEditing? '<textarea id="edit-note-' + sec.id + '" class="edit-note" rows="2" placeholder="例：指が引っかかる" aria-label="ノート（任意）">' + esc(rowDraft.note || "") + '</textarea>': (sec.note? '<div class="note">' + esc(sec.note) + "</div>": "")) +
+noteHtml +
 '</div>' +
 '<div class="loop-actions"><button class="btn small act-activate' + (isLooping? " loop-off": "") + '" type="button" aria-pressed="' + (isLooping? "true": "false") + '" title="' + (isLooping? "押すとループだけを止めます（曲は止まりません）": "押すとこの区間のループが始まります") + '">' + (isLooping? "ループ OFF": "▶ 有効化") + '</button>' +
 '<button class="btn small act-edit" type="button">' + (isEditing? "閉じる": "編集") + '</button>' +
 '<button class="del" type="button" title="削除" aria-label="削除">✕</button></div>';
 item.innerHTML = mainHtml;
-/* Add-to-list controls: create-a-new-list-and-add comes FIRST,
-   then one pick (toggle) button per saved-loop list. Used by the
-   edit form's add-to-list section (loops are added to lists from
-   the edit form only). */
-var addListBtnsHtml = '<input type="text" class="addlist-new-name" placeholder="新しいループセット名（例：苦手なソロ集）" aria-label="新しいループセットの名前"><button class="btn small primary addlist-create" type="button">作って追加</button>';
-if (practiceLists.length){
-addListBtnsHtml += practiceLists.map(function(l){
-var has = l.items.some(function(it){ return it.songId === currentSong.id && it.loopId === sec.id;});
-return '<button class="btn small addlist-pick' + (has? " in-set": "") + '" type="button" data-list="' + l.id + '" aria-pressed="' + (has? "true": "false") + '" title="' + (has? "押すとこのループセットから外します": "押すとこのループセットに追加します") + '">「' + esc(l.name) + '」' + (has? "から外す": "") + "</button>";
-}).join("");
+if (isEditing){
+/* In-place activation: tapping the name text swaps the name line
+   for its inline input (focused, text selected); tapping the note
+   text / add-note placeholder swaps the note position for its
+   inline textarea (focused). Each flips only its own draft flag,
+   so the other stays text. The triggers are <button>s, so the
+   row's tap-to-play and long-press handlers ignore them. Typed
+   text already lives in the draft via the input listeners, so
+   the re-render below loses nothing. */
+var nameTrig = item.querySelector(".name-trigger");
+if (nameTrig) nameTrig.addEventListener("click", function(){
+if (loopEditDraft && loopEditDraft.id === sec.id) loopEditDraft.nameActive = true;
+renderSections();
+var inp = document.getElementById("edit-name-" + sec.id);
+if (inp){ inp.focus(); try{ inp.select(); }catch(_){}}
+});
+var noteTrig = item.querySelector(".note-trigger") || item.querySelector(".note-add-trigger");
+if (noteTrig) noteTrig.addEventListener("click", function(){
+if (loopEditDraft && loopEditDraft.id === sec.id) loopEditDraft.noteActive = true;
+renderSections();
+var ta = document.getElementById("edit-note-" + sec.id);
+if (ta){ ta.focus(); try{ ta.setSelectionRange(ta.value.length, ta.value.length); }catch(_){}}
+});
 }
 if (isEditing){
 if (!loopEditDraft || loopEditDraft.id !== sec.id){
-loopEditDraft = { id: sec.id, name: sec.name, aStr: fmtH(sec.a), bStr: fmtH(sec.b), speedStr: ((sec.speed != null && !isNaN(sec.speed))? Number(sec.speed): speed).toFixed(2), note: sec.note || ""};
+loopEditDraft = { id: sec.id, name: sec.name, aStr: fmtH(sec.a), bStr: fmtH(sec.b), speedStr: ((sec.speed != null && !isNaN(sec.speed))? Number(sec.speed): speed).toFixed(2), note: sec.note || "", nameActive: false, noteActive: false };
 }
 var draft = loopEditDraft;
 var curSpeedVal = parseFloat(draft.speedStr);
@@ -5589,27 +5706,33 @@ SPEED_PRESETS.map(function(v){ return '<button class="btn edit-speed-preset" typ
 '<div class="fader-row"><span class="fl">25%</span><input type="range" class="edit-speed-fader" min="0.25" max="2" step="0.01" value="' + curSpeedVal + '" aria-label="再生倍率フェーダー（25%から200%）"><span class="fl">200%</span></div>' +
 '<input type="hidden" class="edit-speed" value="' + curSpeedVal.toFixed(2) + '">' +
 '</div>' +
-'<div class="edit-addlist"><label>ループセットに追加</label><div class="loop-addlist">' + addListBtnsHtml + '</div></div>' +
+'<div class="edit-setpick"><button class="btn edit-setpick-btn" type="button">ループセットを選択</button><span class="edit-setpick-summary">' + loopSetTagsHtml(sec) + '</span></div>' +
 '<div class="edit-actions"><button class="btn primary edit-save" type="button">保存する</button><button class="btn edit-cancel" type="button">キャンセル</button></div>';
 item.appendChild(editDiv);
-wireAddList(editDiv, sec);
+editDiv.querySelector(".edit-setpick-btn").addEventListener("click", function(){ openLoopSetPopup(currentSong.id, sec.id); });
 function syncDraftFromInputs(){
 if (!loopEditDraft || loopEditDraft.id !== sec.id) return;
-loopEditDraft.name = item.querySelector(".edit-name").value;
+/* The name input / note textarea exist only after their text in
+   the row has been tapped active; until then the draft simply
+   keeps the values it started with, so guard both lookups. */
+var nameEl = item.querySelector(".edit-name");
+if (nameEl) loopEditDraft.name = nameEl.value;
 loopEditDraft.aStr = editDiv.querySelector(".edit-a").value;
 loopEditDraft.bStr = editDiv.querySelector(".edit-b").value;
 loopEditDraft.speedStr = editDiv.querySelector(".edit-speed").value;
-loopEditDraft.note = item.querySelector(".edit-note").value;
+var noteEl = item.querySelector(".edit-note");
+if (noteEl) loopEditDraft.note = noteEl.value;
 }
 item.querySelectorAll("input, textarea").forEach(function(inp){
 inp.addEventListener("input", syncDraftFromInputs);
 inp.addEventListener("change", syncDraftFromInputs);
 });
-/* The name input is the row's name line itself and the note
-   textarea sits where the note displays; both commit on 保存する
-   like the rest of the form, and cancelling restores the row via
-   renderSections. An emptied name falls back to the current name
-   in the save handler. */
+/* Name and note commit from the draft on 保存する, whether or
+   not their inline fields were ever activated: the draft starts
+   from the saved values and the input listeners keep it synced
+   while a field is active. Cancelling drops the draft, so
+   renderSections restores the original row. An emptied name
+   falls back to the current name in the save handler. */
 // Live: reflect edited times into the player's loop immediately (no save needed).
 // Editing the start plays from the new start; editing the end plays from
 // endPreviewSec (default 3s, changeable in the settings tab) before
@@ -5760,10 +5883,11 @@ if (vals.b <= vals.a){ toast("終了時間は開始時間より後にしてく�
 var dur = getDur();
 if (dur > 0 && vals.b > dur){ toast("終了時間が曲の長さを超えています"); return;}
 var wasActive = isActiveSection(sec);
-var newName = item.querySelector(".edit-name").value.trim() || sec.name;
+syncDraftFromInputs();
+var newName = ((loopEditDraft && loopEditDraft.id === sec.id)? (loopEditDraft.name || ""): (sec.name || "")).trim() || sec.name;
 sec.name = newName;
 sec.a = vals.a; sec.b = vals.b; sec.speed = vals.speed;
-sec.note = item.querySelector(".edit-note").value.trim();
+sec.note = ((loopEditDraft && loopEditDraft.id === sec.id)? (loopEditDraft.note || ""): (sec.note || "")).trim();
 editingLoopId = null; loopEditDraft = null;
 if (wasActive || (loopA != null && loopB != null)){
 // if this loop was the active one, keep player in sync with new values
