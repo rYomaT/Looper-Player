@@ -1217,7 +1217,7 @@ header.intro{margin-bottom:6px}
 <li><strong>初期に読み込まれるセットリスト：</strong>「曲」モードの「セットリスト」タブ下部で、ページを開いたときに読み込まれるセットリストを選べます（初期は自動＝「曲リスト」／最初のセットリスト）。選んだセットリストは先頭に「初期」の印付きで表示され、開くときは常にその先頭の曲から読み込まれます。プレイヤー上部のセットリスト情報に表示される前／次の曲も、そのセットリストの順番になります。各セットリストの「初期に設定」ボタンでも切り替えられます。初期セットリスト自体は削除できません（削除したいときは、先に別のセットリストを初期に設定してください）。中の曲の追加・削除（外す）は今まで通りできます。名前は管理画面の「設定」タブ（16. 最初に開くリストの名前）で変更できます。</li>
 <li><strong>セットリストでのサンプル曲の追加・削除：</strong>各セットリストの「中身を編集」を開くと、「サンプル曲をすべて追加（全32曲）」と「サンプル曲をすべて外す」のボタンがあります。追加を押すとサンプル曲がまとめてそのセットリストに入り（読み込まれていないサンプルは、読み込んでから追加します）、外すを押すと、入っているサンプル曲がまとめて外れます（外しても曲自体はライブラリに残ります）。1曲ずつ外すこともできます。</li>
 <li><strong>サンプル曲のシャッフル：</strong>サンプル曲（16バンド・32曲）は、開くたびにランダムな順番のプレイリストとして並びます。「曲」モードの「セットリスト」タブにある「🔀 シャッフル」を押すたびに並びが新しくシャッフルされ、プレイヤー上部のセットリスト情報に表示される前／次の曲も、その順番になります。元のバンド順（Pink Floyd → The Beatles → … → Green Day）に戻したいときは「バンド順に戻す」を押してください。シャッフルされるのはサンプル曲だけで、自分で追加した曲の並びや、保存したループには影響しません。</li>
-<li><strong>自動保存：</strong>保存したループ・追加した曲・コメント・再生速度は、ブラウザの保存領域（localStorage）に自動で保存され、ページを開き直すと復元されます。開いたときに読み込まれる曲は、初期セットリストの先頭の曲です。保存領域はサイトごとに別々なので、このページとGitHub Pages版の間では自動では引き継がれません。引っ越しやバックアップには書き出しファイル（looper-export.txt）を使ってください。ローカルMP3はファイル自体は保存できないので、曲名などの情報だけが残り、再生するにはファイルの再追加が必要です。</li>
+<li><strong>自動保存：</strong>保存したループ・追加した曲・コメント・再生速度は、ブラウザの保存領域（localStorage）に自動で保存され、ページを開き直すと復元されます。開いたときに読み込まれる曲は、初期セットリストの先頭の曲です。保存領域はサイトごとに別々なので、このページとGitHub Pages版の間では自動では引き継がれません。引っ越しやバックアップには書き出しファイル（looper-export.txt）を使ってください。ローカルMP3はファイル自体もこのブラウザ内（IndexedDB）に保存されるので、ページを開き直してもそのまま再生できます（書き出しファイルには含まれません）。</li>
 <li><strong>サンプルデータ：</strong>サンプル曲には「サンプル」の表記が付きます（曲リスト・管理画面の曲／全ループ／曲リスト／保存ループリスト内）。管理画面の「設定」タブ（14. お試しのサンプル曲）で、「読み込み時にサンプルデータのロードを次からやめる」にチェックすると、次に開いたときからサンプル曲は自動で読み込まれません。「サンプルデータを追加」ボタンを押すと、あらゆるサンプル（全32曲）をその場で読み込めます（すでにあるサンプルは重複しません）。サンプル曲に付けたループなどは、サンプルを再び追加すると戻ります。</li>
 <li><strong>YouTubeコメントの時間つき感想（試作）：</strong>右側の「保存ループ」カード下部の「💬 YouTubeコメントの時間つき感想（試作）」で「コメントを取り込む」を押すと、今開いているYouTube動画のコメントを公開API（Piped）経由で取得し、「1:23」のような時間が書かれた感想だけを、時間と内容のセットで表示します。時間をタップするとその位置から再生でき、「この時間でループを作る」を押すと、その時間からキャプチャ秒数分のループとして保存され、コメントの内容がそのループのノートに入ります（出典として、コメントの投稿者名もノートに残ります）。一覧の下には出典（YouTubeのコメント／取得元）と元の動画へのリンクが表示されます。コメントが取得できない場合や、時間の書かれたコメントが無い場合は、その旨が表示されるだけで、ループや再生など、ほかの機能は今まで通り使えます。取り込んだコメントは保存されず、その場だけの表示です。取得元は管理画面の「設定」タブ（21. YouTubeの時間つきコメントの取得元）で変えられます：公式API（YouTube Data API v3）を選んで自分のAPIキーを入れると公式APIから取り（キーが入っていないときはPipedになります）、「使用しない」を選ぶと、この欄自体が練習モードに出なくなります（初期はPiped）。</li>
 <li><strong>ホーム画面に追加：</strong>管理画面の「設定」タブ（17. ホーム画面に置く）から、このページをホーム画面に追加してアプリのように使えます。ブラウザ側の案内（「Keep your practice setlist one tap away / Install / Not now」）で「Not now」を選んだあとでも、ここからいつでも追加できます。ブラウザが自動のインストール画面を出せる場合はInstallボタンでそのまま追加でき、出せない場合（iPhoneのSafariなど）は、共有ボタン→「ホーム画面に追加」などの手順が表示されます。</li>
@@ -1227,7 +1227,7 @@ header.intro{margin-bottom:6px}
 <li><strong>再生できないYouTube動画：</strong>動画によっては、YouTube側で埋め込み再生が許可されておらず、このページの中では再生できないものがあります。その場合は、プレイヤーに案内が出ます。「YouTubeで開く」を押すと、YouTubeのページでそのまま再生できます（その動画ではループ練習はできません）。ループ一覧など、ほかの機能はそのまま使えます。</li>
 </ul>
 <p class="note">※ Driveの曲は、共有リンクのままではブラウザから直接再生できない場合があります（大きなファイルではGoogle側の確認画面が返ることがあります）。<strong>おすすめは「MP3をダウンロード → ローカルMP3で追加」の流れです。</strong>① Driveでファイルを開いてMP3をダウンロード、② 「曲」モードの「曲の追加」にある「ローカルMP3」タブでそのファイルを追加、③ そのまま再生・ループ練習。ローカルMP3なら確実に再生できます。詳しい手順は「Drive / MP3 URL」タブの中にも出ています。<br>
-※ 保存したループ・追加した曲・コメント・再生速度は、<strong>あなたのブラウザの保存領域（localStorage）に自動保存され、次に開いたときに復元されます。他の人と共有されることはなく、公開範囲のような設定もありません。</strong>ただし保存領域はサイトごとに別々です（このページとGitHub Pages版では別々に保存されます）。サイト間の引っ越しやバックアップには、書き出しファイル（looper-export.txt）を使ってください。ローカルMP3はファイル自体を保存できないため、曲名などの情報だけが残り、音を再生するにはファイルの再追加が必要です。</p>
+※ 保存したループ・追加した曲・コメント・再生速度は、<strong>あなたのブラウザの保存領域（localStorage）に自動保存され、次に開いたときに復元されます。他の人と共有されることはなく、公開範囲のような設定もありません。</strong>ただし保存領域はサイトごとに別々です（このページとGitHub Pages版では別々に保存されます）。サイト間の引っ越しやバックアップには、書き出しファイル（looper-export.txt）を使ってください。ローカルMP3はファイル自体もこのブラウザ内（IndexedDB）に保存されるので、次に開いたときもそのまま再生できます。ただし書き出しファイルには含まれないため、別の端末・サイトへ移すときはファイルの再追加が必要です。</p>
 </details>
 </header>
 
@@ -1325,7 +1325,7 @@ header.intro{margin-bottom:6px}
 <div class="row">
 <div><label for="localFiles">MP3ファイル（複数OK）</label><input id="localFiles" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple></div>
 <button class="btn primary" id="addLocal" type="button">セットリストに追加</button>
-<p class="hint"><strong>Driveの曲はここがゴールです：</strong>DriveからダウンロードしたMP3をここで選ぶと、確実に再生・ループできます。ファイルはこのページの中だけで再生されます（どこにもアップロードされません）。</p>
+<p class="hint"><strong>Driveの曲はここがゴールです：</strong>DriveからダウンロードしたMP3をここで選ぶと、確実に再生・ループできます。ファイルはこのブラウザ内に保存され、ページを開き直しても再生できます（どこにもアップロードされません）。</p>
 </div>
 </div>
 </div></div>
@@ -1702,38 +1702,49 @@ header.intro{margin-bottom:6px}
    the browser except to Google's API (see saveYtApiKey).
    ===================================================================== */
 var PERSISTENCE_KEY = "looper-friends-state-v1";
+/* The exact text of a storage exception ("SecurityError: ...",
+   "QuotaExceededError: ..."). Storage failures used to be swallowed
+   by the adapters' try/catch, so a refused save looked identical
+   whatever the cause; the adapters now keep the last exception in
+   adapter.lastError and the diagnostics below surface it. */
+function errText(e){
+if (!e) return "unknown error";
+return (e.name || "Error") + ": " + (e.message || String(e));
+}
 function createLocalStoragePersistence(key){
-return {
+var adapter = {
 kind: "localStorage",
 key: key,
+lastError: null,
 load: function(){
 try {
 var raw = localStorage.getItem(key);
 return raw? JSON.parse(raw): null;
-} catch(e){ return null; }
+} catch(e){ adapter.lastError = errText(e); return null; }
 },
 save: function(data){
 /* Read-back verified: some environments (in-app / partitioned
    storage) accept a setItem call yet do not actually keep the
    value. Only a byte-identical read-back counts as saved. */
 try { var s = JSON.stringify(data); localStorage.setItem(key, s); return localStorage.getItem(key) === s; }
-catch(e){ return false; }
+catch(e){ adapter.lastError = errText(e); return false; }
 },
 remove: function(){
 try { localStorage.removeItem(key); return true; }
-catch(e){ return false; }
+catch(e){ adapter.lastError = errText(e); return false; }
 },
 /* Raw-string access (Phase 2): the startup migration must copy the
    legacy v1 payload byte-for-byte into the backup key and verify it
    byte-for-byte, which the parsed load()/save() pair cannot do. */
 loadRaw: function(){
-try { return localStorage.getItem(key); } catch(e){ return null; }
+try { return localStorage.getItem(key); } catch(e){ adapter.lastError = errText(e); return null; }
 },
 saveRaw: function(raw){
 try { var s = String(raw); localStorage.setItem(key, s); return localStorage.getItem(key) === s; }
-catch(e){ return false; }
+catch(e){ adapter.lastError = errText(e); return false; }
 }
 };
+return adapter;
 }
 var Persistence = createLocalStoragePersistence(PERSISTENCE_KEY);
 /* Phase 2 storage keys (Issue #5): the active writer stores version 2
@@ -1765,6 +1776,284 @@ var PersistenceV2Staging = createLocalStoragePersistence("looper-friends-state-v
    deleted. Removed best-effort after a successful migration. */
 var PersistenceV2Previous = createLocalStoragePersistence("looper-friends-state-v2-previous");
 var V1_BACKUP_META_KEY = "looper-friends-state-v1-backup-meta";
+/* =====================================================================
+   Storage diagnostics + IndexedDB vault (save/load robustness).
+
+   localStorage is the primary, synchronous backend — but it is not
+   available everywhere this page runs. In a sandboxed frame without
+   allow-same-origin (the frame the Muse app puts this page in),
+   EVERY localStorage access throws a SecurityError, so each save
+   was refused and nothing ever persisted, while GitHub Pages (a
+   top-level page) worked fine. Some other environments (private
+   modes, storage policies) refuse localStorage writes yet still
+   allow IndexedDB. The vault below therefore mirrors the active v2
+   payload into IndexedDB on every save, and seeds the restore when
+   localStorage has nothing (see restoreLocal and the Init gate).
+   Where BOTH backends are denied (an opaque-origin sandbox denies
+   IndexedDB too — verified in Chromium), no client-side storage can
+   persist; the app then says so honestly (updateStorageBanner) and
+   the export file is the way to keep data.
+
+   The exact exceptions are kept in storageDiag and shown in the
+   Settings tab (item 13) instead of being swallowed, so a save
+   problem can be told apart from a data problem.
+   ===================================================================== */
+var storageDiag = {
+lsWritable: null,   /* null = probe has not run (it runs below) */
+lsError: null,
+idb: "unknown",     /* "ok" | "blocked" | "error" | "unknown" */
+idbError: null,
+restoredFromVault: false,
+repairedOnLoad: false
+};
+/* Synchronous localStorage probe: a real write + read-back + remove
+   on a throwaway key, so "writable" means a save can actually land.
+   The exact exception is kept for diagnostics. */
+(function probeLocalStorage(){
+try {
+localStorage.setItem("__tl_probe__", "1");
+var okp = localStorage.getItem("__tl_probe__") === "1";
+localStorage.removeItem("__tl_probe__");
+storageDiag.lsWritable = okp;
+if (!okp) storageDiag.lsError = "probe read-back mismatch";
+} catch(e){
+storageDiag.lsWritable = false;
+storageDiag.lsError = errText(e);
+}
+})();
+var VAULT_DB_NAME = "looper-friends-vault";
+var VAULT_STORE = "kv";
+var VAULT_V2_KEY = "state-v2";
+var vaultSeed = { done: false, raw: null };
+var vaultSeedConsumed = false;
+var vaultPendingRaw = null;
+var vaultWaiters = [];
+function vaultDbOpen(cb){
+if (typeof indexedDB === "undefined"){ cb(null, new Error("IndexedDB is not available")); return; }
+var rq;
+try { rq = indexedDB.open(VAULT_DB_NAME, 1); } catch(e){ cb(null, e); return; }
+rq.onupgradeneeded = function(){ try { rq.result.createObjectStore(VAULT_STORE); } catch(e){} };
+rq.onsuccess = function(){ cb(rq.result, null); };
+rq.onerror = function(){ cb(null, rq.error || new Error("IndexedDB open failed")); };
+}
+function vaultFinishSeed(){
+vaultSeed.done = true;
+var w = vaultWaiters; vaultWaiters = [];
+w.forEach(function(f){ try { f(); } catch(e){} });
+if (vaultPendingRaw != null && vaultSeedConsumed){
+var raw = vaultPendingRaw; vaultPendingRaw = null;
+vaultWriteNow(raw);
+}
+updateStorageDiagLine();
+updateStorageBanner();
+}
+function vaultWriteNow(raw){
+vaultDbOpen(function(db, err){
+if (!db){ storageDiag.idb = "error"; storageDiag.idbError = errText(err); updateStorageDiagLine(); return; }
+try {
+var tx = db.transaction(VAULT_STORE, "readwrite");
+tx.objectStore(VAULT_STORE).put(raw, VAULT_V2_KEY);
+tx.oncomplete = function(){ try { db.close(); } catch(e){} };
+tx.onerror = function(){ storageDiag.idb = "error"; storageDiag.idbError = errText(tx.error); try { db.close(); } catch(e){} updateStorageDiagLine(); };
+} catch(e){ storageDiag.idb = "error"; storageDiag.idbError = errText(e); }
+});
+}
+/* Mirror the active v2 payload into the vault. While the startup
+   seed read is still in flight — or its payload has not been
+   consumed by restoreLocal yet — the newest payload is held back
+   instead, so a fresh boot can never overwrite the very data the
+   seed is about to offer. */
+function vaultPut(raw){
+if (typeof raw !== "string") return;
+if (!vaultSeed.done || !vaultSeedConsumed){ vaultPendingRaw = raw; return; }
+vaultWriteNow(raw);
+}
+function vaultMarkSeedConsumed(){
+vaultSeedConsumed = true;
+if (vaultSeed.done && vaultPendingRaw != null){
+var raw = vaultPendingRaw; vaultPendingRaw = null;
+vaultWriteNow(raw);
+}
+}
+function whenVaultSeedReady(fn){
+if (vaultSeed.done){ fn(); return; }
+vaultWaiters.push(fn);
+}
+/* ---------- Local MP3 file persistence ----------
+   A local song used to keep only URL.createObjectURL(file), which
+   dies with the page: after a reload the song record survived but
+   its audio was gone ("再追加が必要"). The file itself is now stored
+   as a Blob in the same vault database, under a per-song key in the
+   existing "kv" store (no DB version bump, so the vaulted v2 state
+   under "state-v2" is untouched and older/newer pages can still open
+   the database). On startup / on load the Blob is read back and a
+   fresh object URL is minted. If IndexedDB is unavailable or the
+   quota refuses the file, playback still works for this session and
+   the user is told honestly that a re-add will be needed. */
+var LOCAL_AUDIO_KEY_PREFIX = "local-audio:";
+function localAudioKey(songId){ return LOCAL_AUDIO_KEY_PREFIX + songId; }
+function localAudioPut(songId, file, cb){
+vaultDbOpen(function(db, err){
+if (!db){ if (cb) cb(false, err); return; }
+try {
+var tx = db.transaction(VAULT_STORE, "readwrite");
+tx.objectStore(VAULT_STORE).put({ blob: file, name: file.name || "", type: file.type || "", size: file.size || 0, savedAt: new Date().toISOString() }, localAudioKey(songId));
+tx.oncomplete = function(){ try { db.close(); } catch(e){} if (cb) cb(true, null); };
+tx.onerror = function(){ var e2 = tx.error; try { db.close(); } catch(e){} if (cb) cb(false, e2); };
+tx.onabort = function(){ var e3 = tx.error; try { db.close(); } catch(e){} if (cb) cb(false, e3 || new Error("IndexedDB transaction aborted")); };
+} catch(e){ try { db.close(); } catch(e2){} if (cb) cb(false, e); }
+});
+}
+function localAudioGet(songId, cb){
+vaultDbOpen(function(db, err){
+if (!db){ cb(null, err); return; }
+try {
+var tx = db.transaction(VAULT_STORE, "readonly");
+var rq = tx.objectStore(VAULT_STORE).get(localAudioKey(songId));
+rq.onsuccess = function(){
+var rec = rq.result, blob = null;
+if (rec && typeof Blob !== "undefined" && rec instanceof Blob) blob = rec;
+else if (rec && rec.blob && typeof Blob !== "undefined" && rec.blob instanceof Blob) blob = rec.blob;
+try { db.close(); } catch(e){}
+cb(blob, null);
+};
+rq.onerror = function(){ var e2 = rq.error; try { db.close(); } catch(e){} cb(null, e2); };
+} catch(e){ try { db.close(); } catch(e2){} cb(null, e); }
+});
+}
+function localAudioDelete(songId){
+vaultDbOpen(function(db, err){
+if (!db) return;
+try {
+var tx = db.transaction(VAULT_STORE, "readwrite");
+tx.objectStore(VAULT_STORE).delete(localAudioKey(songId));
+tx.oncomplete = function(){ try { db.close(); } catch(e){} };
+tx.onerror = function(){ try { db.close(); } catch(e){} };
+} catch(e){ try { db.close(); } catch(e2){} }
+});
+}
+/* Attach a restored Blob to a local song: mint the object URL and
+   drop the "（再追加が必要）" marker a previous restore may have
+   appended to the artist. Returns true when the marker changed. */
+function attachLocalAudioBlob(song, blob){
+if (!song || !blob || song.objectUrl) return false;
+var url = URL.createObjectURL(blob);
+song.objectUrl = url; song.playUrl = url;
+var before = song.artist || "";
+song.artist = before.replace(/（再追加が必要）$/, "") || "ローカルファイル";
+return song.artist !== before;
+}
+/* Startup: restore every local song's file from the vault so the
+   list (and the initial song) is playable without a re-add. Songs
+   whose file was never stored (added before this fix, or storage
+   was refused) keep the re-add marker. */
+function restoreLocalAudioBlobs(){
+if (typeof songs === "undefined" || !songs) return;
+songs.forEach(function(song){
+if (!song || song.type !== "local" || song.objectUrl) return;
+localAudioGet(song.id, function(blob){
+if (!blob) return;
+var changed = attachLocalAudioBlob(song, blob);
+if (typeof currentSong !== "undefined" && currentSong && currentSong.id === song.id){
+var na = document.getElementById("nowArtist");
+if (na) na.textContent = song.artist || "";
+}
+if (changed && typeof saveLocal === "function") saveLocal();
+if (typeof renderSongs === "function") renderSongs();
+});
+});
+}
+/* Startup seed read: fetch any vaulted v2 payload so restoreLocal
+   can use it when localStorage has nothing. This callback can only
+   run after the current synchronous boot task, which is why the
+   Init section waits for it when localStorage is empty. */
+vaultDbOpen(function(db, err){
+if (!db){
+storageDiag.idb = (err && err.name === "SecurityError")? "blocked": "error";
+storageDiag.idbError = errText(err);
+vaultFinishSeed();
+return;
+}
+storageDiag.idb = "ok";
+try {
+var tx = db.transaction(VAULT_STORE, "readonly");
+var rq = tx.objectStore(VAULT_STORE).get(VAULT_V2_KEY);
+rq.onsuccess = function(){
+vaultSeed.raw = (typeof rq.result === "string")? rq.result: null;
+try { db.close(); } catch(e){}
+vaultFinishSeed();
+};
+rq.onerror = function(){
+storageDiag.idb = "error"; storageDiag.idbError = errText(rq.error);
+try { db.close(); } catch(e){}
+vaultFinishSeed();
+};
+} catch(e){
+storageDiag.idb = "error"; storageDiag.idbError = errText(e);
+vaultFinishSeed();
+}
+});
+/* The active v2 adapter additionally mirrors every write into the
+   vault, and a save counts as successful when either backend took
+   it: localStorage stays authoritative where it works; the vault
+   carries the save where localStorage is refused but IndexedDB
+   works. saveRaw keeps its strict localStorage verdict (the
+   startup migration verifies byte-for-byte through localStorage)
+   but still mirrors. */
+(function(){
+var origSave = PersistenceV2.save;
+var origSaveRaw = PersistenceV2.saveRaw;
+PersistenceV2.save = function(data){
+var okSave = origSave(data);
+try { vaultPut(JSON.stringify(data)); } catch(e){}
+return okSave || storageDiag.idb === "ok";
+};
+PersistenceV2.saveRaw = function(raw){
+var okRaw = origSaveRaw(raw);
+try { vaultPut(String(raw)); } catch(e){}
+return okRaw;
+};
+})();
+function storageDiagText(){
+var lsPart, idbPart;
+if (LANG === "en"){
+lsPart = storageDiag.lsWritable == null? "checking…": storageDiag.lsWritable? "available": "unavailable" + (storageDiag.lsError? " (" + storageDiag.lsError + ")": "");
+idbPart = storageDiag.idb === "ok"? "available": storageDiag.idb === "unknown"? "checking…": "unavailable" + (storageDiag.idbError? " (" + storageDiag.idbError + ")": "");
+return "Storage status: localStorage is " + lsPart + "; IndexedDB is " + idbPart + ".";
+}
+lsPart = storageDiag.lsWritable == null? "確認中": storageDiag.lsWritable? "利用できます": "利用できません" + (storageDiag.lsError? "（" + storageDiag.lsError + "）": "");
+idbPart = storageDiag.idb === "ok"? "利用できます": storageDiag.idb === "unknown"? "確認中": "利用できません" + (storageDiag.idbError? "（" + storageDiag.idbError + "）": "");
+return "保存先の状態：このページの保存領域（localStorage）は" + lsPart + "／IndexedDBは" + idbPart + "。";
+}
+function updateStorageDiagLine(){
+try {
+var els = document.querySelectorAll(".storage-diag-line");
+for (var i = 0; i < els.length; i++) els[i].textContent = storageDiagText();
+} catch(e){}
+}
+/* Persistent notice for environments where NO storage backend
+   works: a one-shot toast is easy to miss, and the user deserves
+   to know changes will not be kept before they rely on them. */
+function updateStorageBanner(){
+try {
+var blocked = storageDiag.lsWritable === false && storageDiag.idb !== "ok" && storageDiag.idb !== "unknown";
+var el = document.getElementById("storageBlockedBanner");
+if (!blocked){ if (el) el.style.display = "none"; return; }
+if (!el){
+el = document.createElement("div");
+el.id = "storageBlockedBanner";
+el.setAttribute("role", "alert");
+el.style.cssText = "background:#fff3cd;color:#664d03;border:1px solid #e6cf7a;padding:10px 14px;margin:10px 0;font-size:14px;line-height:1.6;border-radius:8px;";
+var anchor = document.querySelector(".player-card") || document.body;
+if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
+else if (document.body) document.body.appendChild(el);
+}
+el.style.display = "";
+el.textContent = (LANG === "en")?
+"⚠ Browser storage is unavailable in this environment, so changes cannot be saved (" + (storageDiag.lsError || storageDiag.idbError || "") + "). Please keep important data with the export in the Settings tab.":
+"⚠ この環境ではブラウザの保存機能が使えないため、変更は保存されません（" + (storageDiag.lsError || storageDiag.idbError || "") + "）。大事なデータは「設定」タブの書き出しでファイルに残してください。";
+} catch(e){}
+}
 /* Fail-closed startup state: when the startup migration cannot prove
    the saved data is safe, startupHalted stops restoreLocal, sample
    building, seeding and every save, and the Init section shows a
@@ -1840,6 +2129,21 @@ if (v2data && validateV2(v2data).ok){
    retention check remains. */
 maybeCleanupExpiredBackup();
 return;
+}
+if (v2data){
+/* A stored v2 payload that fails validation is first offered to
+   the self-healing repair (the same repair the save path uses).
+   When the repaired payload validates, startup proceeds and
+   restoreLocal adopts the repaired copy: a few rotten references
+   must not lock the user out of all their data, and startup must
+   not fall through to the v1 migration below, which would
+   replace newer v2 data with older v1 data. Only when repair
+   also fails does the fail-closed logic below run, untouched. */
+var v2repaired = repairV2Payload(v2data);
+if (v2repaired && validateV2(v2repaired).ok){
+maybeCleanupExpiredBackup();
+return;
+}
 }
 var v1data = parseOrNull(v1raw);
 var v1valid = !!(v1data && v1data.v === 1 && Array.isArray(v1data.songs));
@@ -2098,7 +2402,7 @@ var PAIRS = [
 ["② ローカルMP3で追加する →", "② Add as a local MP3 →"],
 ["MP3ファイル（複数OK）", "MP3 files (multiple OK)"],
 ["Driveの曲はここがゴールです：", "For Drive songs, this is the goal: "],
-["DriveからダウンロードしたMP3をここで選ぶと、確実に再生・ループできます。ファイルはこのページの中だけで再生されます（どこにもアップロードされません）。", "Choose the MP3 you downloaded from Drive here, and it will play and loop reliably. The file is played only inside this page (it is never uploaded anywhere)."],
+["DriveからダウンロードしたMP3をここで選ぶと、確実に再生・ループできます。ファイルはこのブラウザ内に保存され、ページを開き直しても再生できます（どこにもアップロードされません）。", "Choose the MP3 you downloaded from Drive here, and it will play and loop reliably. The file is stored in this browser, so it still plays after reopening the page (it is never uploaded anywhere)."],
 ["「曲」モードのセットリストから曲を選んでください", "Pick a song from the Setlist in Songs mode"],
 ["🎸 「曲」モードのセットリストで曲を選ぶと、ここで再生できます", "🎸 Pick a song from the Setlist in Songs mode and it plays here"],
 ["この動画は、ここでは再生できません", "This video can't be played here"],
@@ -2120,7 +2424,7 @@ var PAIRS = [
 ["音声データを再生できる形式に変換できませんでした。ファイルの形式が、このブラウザで対応していない可能性があります。", "The audio data could not be decoded into a playable format. The file format may not be supported by this browser."],
 ["この音声ファイルを再生できませんでした。ファイルが壊れているか、形式が対応していない可能性があります。", "This audio file could not be played. It may be damaged, or its format may not be supported."],
 ["音声ファイルを読み込めませんでした。ファイルが見つからないか、対応していない形式の可能性があります。URLを確認してください。", "Could not load the audio file. It may not exist, or its format may not be supported. Please check the URL."],
-["この曲の音声ファイルは、ページを開き直したため読み込めなくなっています。「曲」モードの「曲の追加」（ローカルMP3）から、同じファイルをもう一度追加してください。", "This song's audio file can no longer be read because the page was reopened. Add the same file again via 'Local MP3' in Add Song (Songs mode)."],
+["この曲の音声ファイルがこのブラウザ内に見つかりません。「曲」モードの「曲の追加」（ローカルMP3）から、同じファイルをもう一度追加してください（追加後は開き直しても再生できます）。", "This song's audio file was not found in this browser. Add the same file again via 'Local MP3' in Add Song (Songs mode); after that it will play even after reopening the page."],
 ["エラーコード: MEDIA_ERR ", "Error code: MEDIA_ERR "],
 ["① Driveで開いてMP3をダウンロード → ② 「曲の追加」の「ローカルMP3」で追加 → ③ そのまま再生できます。", "① Open it in Drive and download the MP3 → ② Add it via 'Local MP3' in Add Song → ③ Play it right away."],
 ["シームレス再生モード（つなぎ目なし）", "Seamless playback (no gap at the seam)"],
@@ -2157,6 +2461,7 @@ var PAIRS = [
 ["▶ 再生中（保存済みのループ）", "▶ Playing (saved loop)"],
 ["✓ ループを保存しました", "✓ Loop saved"],
 ["⚠ 保存できませんでした（ブラウザの保存領域を確認してください）", "⚠ Could not save (please check your browser storage)"],
+["保存データを修復して読み込みました", "Your saved data was repaired and loaded"],
 ["ループを作成しました（自動保存オフのため、開き直すと消えます）", "Loop created (auto-save is off, so it will disappear when you reopen the page)"],
 ["曲が選ばれていません。下の「全表示」から曲を選んでください。", "No song is selected. Pick one from 'Show all' below."],
 ["まだ曲がありません。下のフォームから追加するか、管理画面の「設定」タブ（14. お試しのサンプル曲）の「サンプルデータを追加」からサンプル曲（全32曲）を読み込んでください。", "No songs yet. Add one with the form below, or load the sample songs (all 32) from 'Add sample data' in the Settings tab (14. Sample songs to try) of the management screen."],
@@ -2564,6 +2869,10 @@ var PAIRS = [
 ["を更新しました（", " updated ("],
 ["ダウンロードしたMP3をここで選んでください", "Choose the MP3 you downloaded here"],
 ["読み込んだローカルMP3は、ファイルの再追加が必要です", "Local MP3s that were restored need their file re-added"],
+["MP3ファイル本体を保存できませんでした。ページを開き直すと再追加が必要になります", "The MP3 file itself could not be stored, so it will need to be re-added after reopening the page"],
+["音声ファイルを選んでください", "Please choose an audio file"],
+["（音声でない", " (skipped "],
+["件は除きました）", " non-audio file(s))"],
 ["YouTubeのURLを正しく入れてください", "Please enter a valid YouTube URL"],
 ["Driveのリンクは「Drive / MP3 URL」タブで追加します", "Add Drive links in the 'Drive / MP3 URL' tab"],
 ["YouTubeのリンクは「YouTubeを追加」タブで追加します", "Add YouTube links in the 'Add YouTube' tab"],
@@ -3994,7 +4303,7 @@ var s = currentSong;
 var err = audioEl.error, code = err? err.code: null;
 var msg, hint = "";
 if (reason === "readd"){
-msg = "この曲の音声ファイルは、ページを開き直したため読み込めなくなっています。「曲」モードの「曲の追加」（ローカルMP3）から、同じファイルをもう一度追加してください。";
+msg = "この曲の音声ファイルがこのブラウザ内に見つかりません。「曲」モードの「曲の追加」（ローカルMP3）から、同じファイルをもう一度追加してください（追加後は開き直しても再生できます）。";
 } else if (reason === "stall" && s.type === "drive"){
 msg = "Driveから音声を読み込めませんでした。Google側で音声データではなく、ログイン・共有・ウイルススキャンの確認画面が返っている可能性があります。";
 hint = "対処法：① 共有設定が「リンクを知っている全員が閲覧可」になっているか確認する。② 下の「Driveで開く」からMP3をダウンロードし、「曲」モードの「曲の追加」（ローカルMP3）で追加すると確実に再生できます。";
@@ -4158,17 +4467,38 @@ stage.classList.add("audio-mode");
 $("audioMsg").style.display = "block";
 $("audioFileName").textContent = song.title;
 audioEl.style.display = "block";
-if (song.type === "local" && !song.objectUrl && !song.playUrl){
-audioEl.removeAttribute("src");
-toast("読み込んだローカルMP3は、ファイルの再追加が必要です");
-showAudioError("readd");
-} else {
+var startAudioSrc = function(){
 setLoading(true);
 audioEl.src = song.playUrl || song.url;
 audioEl.playbackRate = speed;
 if (autoplay) audioEl.play().catch(function(e){ if (e && e.name === "NotSupportedError") showAudioError("media"); });
 waLoad(song);
 armAudioWatchdog(song);
+};
+if (song.type === "local" && !song.objectUrl && !song.playUrl){
+/* The object URL from when the file was added does not survive a
+   reload; read the stored file back from IndexedDB first, and only
+   ask for a re-add when no stored file exists. */
+audioEl.removeAttribute("src");
+setLoading(true);
+var wantSong = song;
+localAudioGet(song.id, function(blob){
+var changed = blob? attachLocalAudioBlob(wantSong, blob): false;
+if (currentSong !== wantSong || mode !== "audio") return;
+if (blob && wantSong.playUrl){
+hideAudioError();
+var na2 = $("nowArtist"); if (na2) na2.textContent = wantSong.artist || "";
+if (changed) saveLocal();
+startAudioSrc();
+renderSongs();
+} else {
+setLoading(false);
+toast("読み込んだローカルMP3は、ファイルの再追加が必要です");
+showAudioError("readd");
+}
+});
+} else {
+startAudioSrc();
 }
 }
 renderSongs(); renderComments(); syncPlayBtn(); updateSeamlessNote(); renderCompact();
@@ -4314,6 +4644,7 @@ comments = comments.filter(function(c){ return c.songId!== s.id;});
 delete loopSections[s.id];
 cleanupListRefs();
 if (s.objectUrl) URL.revokeObjectURL(s.objectUrl);
+if (s.type === "local") localAudioDelete(s.id);
 if (currentSong && currentSong.id === s.id){ currentSong = null;}
 renderSongs(); renderComments(); toast("削除しました");
 });
@@ -4799,15 +5130,37 @@ renderSongs(); afterSongAdded(s); toast("追加しました");
 $("addLocal").addEventListener("click", function(){
 var files = $("localFiles").files;
 if (!files ||!files.length){ toast("MP3ファイルを選んでください"); return;}
-var first = null;
+var first = null, added = 0, skipped = 0;
 Array.prototype.forEach.call(files, function(f){
+var isAudio = (f.type && f.type.indexOf("audio/") === 0) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus|webm)$/i.test(f.name || "");
+if (!isAudio || !f.size){ skipped++; return; }
+var baseTitle = f.name.replace(/\.[^.]+$/,"");
+/* Re-adding the same file for a restored song whose audio was lost
+   revives that song (keeping its loops / list entries) instead of
+   creating a duplicate. */
+var s = songs.filter(function(x){ return x.type === "local" && !x.objectUrl && (x.url === f.name || x.title === baseTitle); })[0] || null;
 var objUrl = URL.createObjectURL(f);
+if (s){
+s.url = f.name; s.objectUrl = objUrl; s.playUrl = objUrl;
+s.artist = (s.artist || "").replace(/（再追加が必要）$/, "") || "ローカルファイル";
+} else {
 var lst = nativeStamp();
-var s = { id: mintId("sng_"), title: f.name.replace(/\.[^.]+$/,""), artist:"ローカルファイル", type:"local", url:f.name, playUrl:objUrl, objectUrl:objUrl, createdAt: lst.createdAt, createdAtEstimated: lst.createdAtEstimated};
-songs.push(s); if (!first) first = s;
+s = { id: mintId("sng_"), title: baseTitle, artist:"ローカルファイル", type:"local", url:f.name, playUrl:objUrl, objectUrl:objUrl, createdAt: lst.createdAt, createdAtEstimated: lst.createdAtEstimated};
+songs.push(s);
+}
+added++; if (!first) first = s;
+/* Persist the file itself so the song still plays after the page
+   is reopened. Immediate playback uses the object URL above and
+   does not wait for this; a refusal (no IndexedDB / quota) is
+   reported honestly instead of failing silently later. */
+localAudioPut(s.id, f, function(ok, err){
+if (!ok) toast("⚠ MP3ファイル本体を保存できませんでした。ページを開き直すと再追加が必要になります" + (err? "［" + errText(err) + "］": ""));
+});
 });
 $("localFiles").value = "";
-renderSongs(); if (first) afterSongAdded(first); toast(files.length + "曲追加しました");
+if (!added){ toast("音声ファイルを選んでください"); return; }
+renderSongs(); if (first) afterSongAdded(first);
+toast(added + "曲追加しました" + (skipped? "（音声でない" + skipped + "件は除きました）": ""));
 });
 
 /* ---------- Transport ---------- */
@@ -8356,7 +8709,8 @@ return '<p class="hint" style="margin-top:0">書き出しファイル（looper-e
 '<button class="btn" type="button" data-act="share-import-file">📂 ファイルから読み込む</button></div>' +
 '<details class="import-paste"><summary>テキストを貼り付けて読み込む</summary>' +
 '<textarea id="mgmtImportText" placeholder="書き出したテキストをここに貼り付け" aria-label="書き出したテキストを貼り付け"></textarea>' +
-'<button class="btn primary" type="button" data-act="share-import-paste" style="margin-top:8px">貼り付けた内容を読み込む</button></details>';
+'<button class="btn primary" type="button" data-act="share-import-paste" style="margin-top:8px">貼り付けた内容を読み込む</button></details>' +
+'<p class="hint storage-diag-line" style="margin:10px 0 0">' + esc(storageDiagText()) + '</p>';
 }
 /* --- Actions (event delegation on the management body) --- */
 function swapItems(arr, i, j){
@@ -8627,6 +8981,7 @@ comments = comments.filter(function(c){ return c.songId !== songId; });
 delete loopSections[songId];
 cleanupListRefs();
 if (ds && ds.objectUrl) URL.revokeObjectURL(ds.objectUrl);
+if (ds && ds.type === "local") localAudioDelete(ds.id);
 if (currentSong && currentSong.id === songId) currentSong = null;
 if (editingSongMgmtId === songId) editingSongMgmtId = null;
 renderSongs(); renderComments(); renderSections(); renderMgmtRows();
@@ -9244,7 +9599,13 @@ ok = PersistenceV2.save(data);
 if (ok){ saveFailWarned = false; return true; }
 if (!saveFailWarned){
 saveFailWarned = true;
-toast("⚠ 保存できませんでした（ブラウザの保存領域を確認してください）");
+/* Name the actual refusal (the exception the adapter kept, or
+   the vault's) instead of only the generic wording: a blocked
+   storage (SecurityError), a full one (QuotaExceededError) and
+   a payload problem need different remedies. */
+var saveErr = PersistenceV2.lastError || storageDiag.lsError || storageDiag.idbError || "";
+if (typeof console !== "undefined" && console.warn) console.warn("Time L∞per: save failed.", saveErr, storageDiag);
+toast("⚠ 保存できませんでした（ブラウザの保存領域を確認してください）" + (saveErr? "［" + saveErr + "］": ""));
 }
 return false;
 }
@@ -9427,14 +9788,34 @@ applySavedSettings(data);
 function restoreLocal(){
 if (startupHalted) return;
 var data = PersistenceV2.load();
+var fromVault = false;
+if (!data && vaultSeed.done && vaultSeed.raw){
+/* localStorage has nothing, but the IndexedDB vault kept a
+   payload (localStorage blocked or cleared in this
+   environment): restore from the vault copy instead of
+   booting as a fresh install. */
+try { var vaultData = JSON.parse(vaultSeed.raw); if (vaultData && vaultData.v === 2){ data = vaultData; fromVault = true; } } catch(e){}
+}
+vaultMarkSeedConsumed();
 if (data && data.v === 2){
 if (!validateV2(data).ok){
+/* Self-healing load: repair the stored payload the same way
+   the save path does, and adopt the repaired copy when it
+   validates. Only a payload that repair cannot fix halts
+   startup, exactly as before. */
+var repaired = repairV2Payload(data);
+if (repaired && validateV2(repaired).ok){
+data = repaired;
+storageDiag.repairedOnLoad = true;
+} else {
 haltStartup("v2-corrupt");
 showStartupHaltNotice();
 return;
 }
+}
 restoreLocalV2(data);
 lsRestored = true;
+if (fromVault) storageDiag.restoredFromVault = true;
 /* The first successful v2 write + read-back + restore starts the
    backup's 30-day retention clock (recorded once). */
 recordBackupMetaIfNeeded();
@@ -9443,6 +9824,13 @@ recordBackupMetaIfNeeded();
    (best effort; leaving it is safe). If restore or startup
    halted, the legacy key remains untouched. */
 try { localStorage.removeItem(Persistence.key); } catch(e){}
+if (storageDiag.repairedOnLoad){
+/* Persist the healed payload so the next open starts from the
+   repaired copy (in whichever backend accepts it), and tell
+   the user it happened. */
+writeLocal(true);
+toast("保存データを修復して読み込みました");
+}
 return;
 }
 if (data && data.v === 1){
@@ -10019,8 +10407,22 @@ saveLocal();
    restore, no sample building, no seeding, no saves — only the
    halt notice (see showStartupHaltNotice). */
 if (startupHalted){ showStartupHaltNotice(); }
-else {
+else if (PersistenceV2.loadRaw() == null && !vaultSeed.done){
+/* localStorage holds no v2 payload: give the IndexedDB vault a
+   brief chance to offer its copy before booting as a fresh
+   install (the vault read is asynchronous, so it can only be
+   awaited here, at the end of the boot). A hung vault must
+   never block the boot, so the wait is capped. When
+   localStorage has a payload this branch is skipped and the
+   boot is exactly as synchronous as before. */
+var tlInitDone = false;
+var tlInitTimer = setTimeout(function(){ if (!tlInitDone){ tlInitDone = true; tlInit(); } }, 1500);
+whenVaultSeedReady(function(){ if (!tlInitDone){ tlInitDone = true; clearTimeout(tlInitTimer); tlInit(); } });
+}
+else { tlInit(); }
+function tlInit(){
 restoreLocal();
+restoreLocalAudioBlobs();
 applyYtcVisibility();
 /* Build the sample playlist in a random order on every open
    (unless the user turned the shuffle off in the settings tab) */
@@ -10088,6 +10490,7 @@ checkDock();
 scrollToPlayerInitial();
 window.addEventListener("load", scrollToPlayerInitial);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(scrollToPlayerInitial);
+updateStorageBanner();
 }
 })();
 </script>
