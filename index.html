@@ -821,22 +821,24 @@ body.docked .settings-group{scroll-margin-top:calc(var(--mode-h) + var(--dock-h)
    only its visible label is hidden. */
 .mode-btn[data-mode="settings"] .mode-btn-label{display:none}
 /* The ⚙ Settings button stays icon-compact so 練習／ループ／曲 keep
-   their width on phones. There is deliberately NO feedback link in
-   this mode bar: the 💬 感想 link lives in the management tab row,
-   next to the 設定 tab (see .mgmt-feedback-link below), and shows
-   only in Settings mode. */
+   their width on phones. There is deliberately NO 使い方／感想 entry
+   in this mode bar: they live in the management tab row as the
+   Settings-mode menu 使い方／設定／感想 (see .mgmt-help-btn and
+   .mgmt-feedback-link below), and show only in Settings mode. */
 .mode-btn[data-mode="settings"]{flex:0 0 auto;min-width:2.8rem}
-/* Feedback link (💬 感想) in the management tab row, right of the
-   設定 tab button, opening the Google Form in a new tab. It is
-   styled like a small tab button but deliberately NOT a .btn: the
-   tab row's group filter and click binding both select
-   .mgmt-tabs .btn, and this link must stay out of both (it has no
-   tab to select and must never set mgmtTab). Its visibility is
-   gated on Settings mode alone, via the body class. */
-.mgmt-feedback-link{display:none;border:1.5px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:10px;padding:.3rem .65rem;font-weight:700;font-size:.85rem;min-height:2.25rem;align-items:center;gap:.4em;justify-content:center;text-decoration:none}
-body.mode-settings .mgmt-feedback-link{display:inline-flex}
-.mgmt-feedback-link:hover{border-color:var(--accent)}
-.mgmt-feedback-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Settings-mode menu in the management tab row, in this order:
+   📖 使い方 (opens the Help Center overlay) / 設定 (the selected
+   tab) / 💬 感想 (opens the Google Form in a new tab). The 使い方
+   button and 感想 link are styled like small tab buttons but
+   deliberately NOT .btn: the tab row's group filter and click
+   binding both select .mgmt-tabs .btn, and these two must stay out
+   of both (neither has a tab to select, and neither must ever set
+   mgmtTab). Their visibility is gated on Settings mode alone, via
+   the body class. */
+.mgmt-feedback-link,.mgmt-help-btn{display:none;border:1.5px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:10px;padding:.3rem .65rem;font-weight:700;font-size:.85rem;font-family:inherit;min-height:2.25rem;align-items:center;gap:.4em;justify-content:center;text-decoration:none;cursor:pointer}
+body.mode-settings .mgmt-feedback-link,body.mode-settings .mgmt-help-btn{display:inline-flex}
+.mgmt-feedback-link:hover,.mgmt-help-btn:hover{border-color:var(--accent)}
+.mgmt-feedback-link:focus-visible,.mgmt-help-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Feedback invitation card (Settings tab only): the time-loop
    banner illustration — a guitar, clock and metronome circling an
    infinity loop of notes — sits on top so writing a note feels
@@ -845,8 +847,8 @@ body.mode-settings .mgmt-feedback-link{display:inline-flex}
    while that tab is selected (the :has rule below); placing it
    there keeps it on the first Settings screen, since entering a
    mode scrolls the management card itself into view. The tab
-   row's 💬 感想 link, shown only in Settings mode next to the
-   設定 tab, opens the same Google Form. */
+   row's 💬 感想 link, shown only in Settings mode as the last item
+   of the 使い方／設定／感想 menu, opens the same Google Form. */
 #feedbackCard{display:none}
 #mgmtSection:has(.mgmt-tabs [data-mtab="settings"][aria-selected="true"]) #feedbackCard{display:block;margin:0 0 14px;padding:0;overflow:hidden}
 /* Fixed-height centre crop: at any card width the clock and the
@@ -1191,6 +1193,30 @@ header.intro{margin-bottom:6px}
 .add-panel{padding-top:8px}
 .yt-search-box{padding:10px}
 }
+
+/* In-App Help Center v1: overlay only; opening/closing never touches
+   playback, practice mode, or saved data. */
+.help-overlay{position:fixed;inset:0;z-index:90;background:rgba(20,15,8,.52);display:flex;align-items:stretch;justify-content:center;padding:18px}
+.help-overlay[hidden]{display:none}
+.help-sheet{background:var(--panel);color:var(--ink);border:1.5px solid var(--line2);border-radius:16px;box-shadow:var(--shadow);width:100%;max-width:880px;max-height:100%;overflow:auto;padding:18px 20px 28px}
+.help-head{position:sticky;top:-18px;background:var(--panel);padding:18px 0 10px;margin:-18px 0 8px;border-bottom:1.5px solid var(--line);display:flex;align-items:center;gap:10px;z-index:2}
+.help-head h2{font-size:1.25rem;margin:0;flex:1;min-width:0}
+.help-index{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.help-index button{width:100%;height:100%;text-align:left;background:var(--panel2);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;color:var(--ink)}
+.help-index button:hover{border-color:var(--accent)}
+.help-index .help-topic-title{display:block;font-weight:900;font-size:1.02rem;margin-bottom:4px}
+.help-index .help-topic-summary{display:block;color:var(--ink2);font-size:.9rem;line-height:1.55}
+.help-article h3{font-size:1.35rem;margin:8px 0 4px}
+.help-article h4{font-size:1.02rem;margin:20px 0 6px;color:var(--accent)}
+.help-article p,.help-article li{line-height:1.75}
+.help-article ol,.help-article ul{padding-left:1.35em;margin:6px 0}
+.help-article li{margin:4px 0}
+.help-related{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.help-intro{color:var(--ink2);margin:6px 0 2px}
+.help-figure{margin:14px auto 4px;max-width:560px}
+.help-figure img{display:block;width:100%;height:auto;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2)}
+.help-figure figcaption{color:var(--ink2);font-size:.9rem;line-height:1.6;margin-top:8px}
+@media (max-width:640px){.help-overlay{padding:0}.help-sheet{border-radius:0;border:none;padding:14px 16px 26px}.help-head{top:-14px;margin:-14px 0 8px;padding-top:14px}.help-index{grid-template-columns:1fr}}
 </style>
 </head>
 <body class="edge-left">
@@ -1529,6 +1555,7 @@ header.intro{margin-bottom:6px}
 <button class="btn small" type="button" data-mtab="songs" data-group="songs" aria-selected="false">曲<span class="mtab-count" data-count-for="songs">(0)</span></button>
 <button class="btn small" type="button" data-mtab="addsong" data-group="songs" aria-selected="false">曲の追加</button>
 <button class="btn small" type="button" data-mtab="setlists" data-group="songs" aria-selected="false">セットリスト<span class="mtab-count" data-count-for="setlists">(0)</span></button>
+<button class="mgmt-help-btn" type="button" id="mgmtHelpBtn" aria-label="使い方ガイドを開く" title="使い方ガイドを開く">📖 使い方</button>
 <button class="btn small" type="button" data-mtab="settings" data-group="settings" aria-selected="false">設定</button>
 <a class="mgmt-feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSdZlrZsSUKy2ivMJkiGKxWvecZfz8CiM95NM6ad5s1z1aJbxw/viewform" target="_blank" rel="noopener" aria-label="感想・直してほしいところ" title="感想・直してほしいところ">💬 感想</a>
 </div>
@@ -1542,6 +1569,8 @@ header.intro{margin-bottom:6px}
 </div>
 </section>
 <div id="mgmtBody"></div>
+<div class="help-overlay" id="helpCenter" hidden role="dialog" aria-modal="true" aria-labelledby="helpCenterTitle"><div class="help-sheet" id="helpCenterSheet"></div></div>
+
 </section>
 
 <footer>Time L∞per／ サンプルの曲は公式YouTubeリンクです。自分の曲は「曲」モードの「曲の追加」から追加してください。</footer>
@@ -2479,6 +2508,8 @@ var PAIRS = [
 ["使ってみて、どうだった？", "How did it feel to use?"],
 ["困ったところ、直してほしいところ、思いついたアイデア、ただの感想でも大歓迎です。短くてもOK、気楽に書いてね。", "Anything confusing, anything you'd like fixed, an idea that popped up, or just a quick impression — all welcome. Short is fine; keep it casual."],
 ["ログインも名前も不要です。1分で書けます。練習の内容は送られません。", "No sign-in or name needed — it takes about a minute. Nothing about your practice is sent."],
+["📖 使い方", "📖 How to use"],
+["使い方ガイドを開く", "Open the How-to Guide"],
 ["感想フォームを開く", "Open the feedback form"],
 ["感想", "Feedback"],
 ["感想・直してほしいところ", "Feedback"],
@@ -3127,7 +3158,7 @@ el.setAttribute("aria-label", LANG === "en"? "Play from " + fmt(t): fmt(t) + " �
    bodies, fetched comment text…) is data, not UI wording: it is
    never translated. The long how-to paragraphs likewise keep their
    Japanese detail text; their headings and lead-ins translate. */
-var I18N_SKIP_SEL = ".note, .edit-note, .loop-item .name, .mg-title, .song .st, #nowTitle, #nowArtist, #dockTitle, .compact-title, .compact-band, .yt-result-title, .yt-result-sub, .ytc-text, .ytc-author, .tl-sec-name, #audioFileName, .comment .body, .comment .who, .ep-name, .ep-note, #edgeSong, .sl-name, .sl-adj-title, #setPanelLoop, .pl-preset-btn, #mbInfo";
+var I18N_SKIP_SEL = "#helpCenter, .note, .edit-note, .loop-item .name, .mg-title, .song .st, #nowTitle, #nowArtist, #dockTitle, .compact-title, .compact-band, .yt-result-title, .yt-result-sub, .ytc-text, .ytc-author, .tl-sec-name, #audioFileName, .comment .body, .comment .who, .ep-name, .ep-note, #edgeSong, .sl-name, .sl-adj-title, #setPanelLoop, .pl-preset-btn, #mbInfo";
 function i18nSkipEl(el){
 if (!el || el.nodeType !== 1) return false;
 if (el.closest && el.closest("script, style")) return true;
@@ -3203,6 +3234,7 @@ renderSongs(); renderSections(); renderMgmt(); renderComments();
 if (currentSong){ $("nowTitle").textContent = dispSongTitle(currentSong.title); setDockTitle(dispSongTitle(currentSong.title), currentSong.artist); var ncLang = document.querySelector(".now-center"); if (ncLang) ncLang.title = currentSong.artist? dispSongTitle(currentSong.title) + " / " + currentSong.artist: dispSongTitle(currentSong.title); }
 syncPlayBtn(); syncLoopStateBtn(); syncJumpUI(); syncCaptureSecUI(); updateSampleOrderUI(); updateSeamlessNote();
 applyLanguage();
+if (typeof renderHelpCenter === "function") renderHelpCenter();
 refreshYtcTimeAria();
 toast(S("langSet"));
 }
@@ -8301,7 +8333,9 @@ var body = $("mgmtBody"); if (!body) return;
 parkAddSongForms();
 parkSampleBar();
 /* Sub-tabs are grouped by top mode: ループ mode shows ループ／ループセット only,
-   曲 mode shows 曲／曲の追加／セットリスト only, 設定 shows 設定 only.
+   曲 mode shows 曲／曲の追加／セットリスト only, 設定 mode shows the
+   使い方／設定／感想 menu (設定 is its only real tab; 使い方 and 感想 are
+   non-.btn menu actions gated by the body.mode-settings CSS).
    The ループセット作成／セットリスト作成 screens are not tabs: they open
    from the ＋ buttons atop the ループセット／セットリスト lists. */
 var grp = (typeof uiMode !== "undefined" && uiMode)? uiMode: (typeof MTAB_MODE !== "undefined"? MTAB_MODE[mgmtTab]: "loops");
@@ -8741,10 +8775,10 @@ html += '<div class="settings-box"><h3>' + esc(S("setLangTitle")) + '</h3>' +
 '<button class="btn small' + (LANG === "en"? " active": "") + '" type="button" data-act="set-lang" data-v="en" aria-pressed="' + (LANG === "en"? "true": "false") + '"><span aria-hidden="true">🇺🇸</span> English</button>' +
 "</div>" +
 ex("英語で使いたい人は「English」を押すと、その場で画面の言葉が英語に変わります。戻したいときは「日本語」を押します。") + "</div>";
-html += '<div class="settings-box"><h3>19. 使い方・解説</h3>' +
-'<p class="hint" style="margin:0">このアプリの使い方を、項目ごとにまとめた解説です。困ったときや、機能を全部知りたいときに開いてください。</p>' +
-'<div id="settingsHowtoSlot"></div>' +
-ex("ループの作り方が分からないときは、ここの「ループ練習」の項目を開くと、ボタンの押し方から順番に書いてあります。") + "</div>";
+html += '<div class="settings-box"><h3>' + (LANG === "en"? "19. How-to Guide": "19. 使い方ガイド") + '</h3>' +
+'<p class="hint" style="margin:0">' + (LANG === "en"? "Open the in-app guide: seven topics from getting started to troubleshooting, in the language you selected above.": "アプリ内のガイドを開きます。はじめ方から困ったときの対処まで、7つの項目を上の言葉で読めます。") + '</p>' +
+'<div style="margin-top:10px"><button class="btn primary" type="button" data-act="open-help">' + (LANG === "en"? "Open the How-to Guide": "使い方ガイドを開く") + '</button></div>' +
+ex(LANG === "en"? "Opening or closing the guide does not stop playback or change your practice screen.": "ガイドを開いたり閉じたりしても、再生は止まらず、練習画面も変わりません。") + "</div>";
 return html;
 }
 function mgmtShareHtml(){
@@ -9158,6 +9192,7 @@ else if (act === "sp-combo"){
 var combo = SPEED_COMBOS.filter(function(c){ return c.key === btn.getAttribute("data-combo"); })[0];
 if (combo){ setSpeedPresetsSel(combo.vals, true); renderMgmtRows(); }
 }
+else if (act === "open-help"){ openHelpCenter(); }
 else if (act === "set-lang"){ setLanguage(btn.getAttribute("data-v")); }
 else if (act === "sample-add-all"){ addAllSamples(true); renderMgmtRows(); }
 else if (act === "install-app"){
@@ -9254,6 +9289,12 @@ var mFor = MTAB_MODE[mgmtTab];
 if (mFor && mFor !== uiMode) setMode(mFor, { noScroll: true });
 });
 });
+/* 使い方 menu action (Settings mode): opens the Help Center overlay
+   without touching mgmtTab, mode, playback or saved data. Focusing
+   the entry first makes it the overlay's return-focus target, so
+   closing (✕ / backdrop / Esc) lands focus back here. */
+var mgmtHelpBtn = $("mgmtHelpBtn");
+if (mgmtHelpBtn) mgmtHelpBtn.addEventListener("click", function(){ mgmtHelpBtn.focus(); openHelpCenter(); });
 renderMgmt();
 
 /* ---------- Mode switch （練習／ループ／曲／設定） ----------
@@ -10538,6 +10579,455 @@ window.addEventListener("load", scrollToPlayerInitial);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(scrollToPlayerInitial);
 updateStorageBanner();
 }
+
+/* ---------- In-App Help Center v1 ----------
+   Overlay guide opened from Settings item 19. It only renders text:
+   it never calls setMode, never pauses or seeks playback, and never
+   reads or writes saved user data. Content is complete in Japanese
+   and in English; the active display language picks one whole set,
+   so an article body is never mixed-language. */
+var HELP_UI = {
+ja: { title: "使い方ガイド", intro: "知りたい項目を選んでください。ガイドを開いている間も、再生と練習画面はそのままです。", close: "閉じる", back: "項目の一覧に戻る", purpose: "目的", when: "使う場面", steps: "手順", expected: "うまくいくと", mistakes: "よくある間違い", related: "関連トピック" },
+en: { title: "How-to Guide", intro: "Choose a topic. Playback and your practice screen stay exactly as they are while the guide is open.", close: "Close", back: "Back to topic list", purpose: "Purpose", when: "When to use it", steps: "Steps", expected: "What to expect", mistakes: "Common mistakes", related: "Related topics" }
+};
+var HELP_TOPICS = [
+ {
+  "en": {
+   "expected": "Choosing a song takes you to Practice, where you can play it and adjust speed and sections. Switching screens never deletes your saved songs or loops.",
+   "mistakes": [
+    "If you cannot find a song, check the setlists in Songs first. The song list does not live on the Practice screen.",
+    "Closing this guide does not stop playback. Use the stop control in Practice when you want silence."
+   ],
+   "purpose": "Learn what each of the four screens is for, so you can start practicing without hunting around.",
+   "related": [
+    "songs",
+    "loops",
+    "practice-workflows"
+   ],
+   "steps": [
+    "Use the switcher at the top. Practice is for playback and loop practice, Loops is for organizing saved loops and loop sets, Songs is for organizing songs and setlists, and the gear opens Settings.",
+    "Sample songs are ready at first. Choose a song from a setlist in Songs, and it opens ready to play in Practice.",
+    "In Practice you can play and pause, change speed, repeat a section, and save loops.",
+    "When a long title does not fit, the title and artist slide sideways while music plays. While a loop is playing, the title turns orange.",
+    "To change language, use item 18, Language, in Settings. This guide follows the language you choose."
+   ],
+   "summary": "How the screens fit together, and how to play your first song.",
+   "title": "Getting Started",
+   "when": "The first time you open the app, or whenever you are unsure which screen does what."
+  },
+  "id": "getting-started",
+  "ja": {
+   "expected": "曲を選ぶと練習画面に移り、その曲を再生しながら速度や区間を変えられます。画面を切り替えても、保存した曲やループは消えません。",
+   "mistakes": [
+    "曲が見つからないときは、まず「曲」画面のセットリストを確認してください。曲の一覧は練習画面にはありません。",
+    "ガイドを閉じても再生は止まりません。止めたいときは練習画面の停止操作を使ってください。"
+   ],
+   "purpose": "4つの画面の役割を知り、迷わず練習を始められるようにします。",
+   "related": [
+    "songs",
+    "loops",
+    "practice-workflows"
+   ],
+   "steps": [
+    "上の切り替えで画面を選びます。「練習」は再生とループ練習、「ループ」は保存したループとループセットの整理、「曲」は曲とセットリストの整理、歯車の印は設定です。",
+    "最初はサンプル曲が用意されています。「曲」画面のセットリストから曲を選ぶと、「練習」画面で再生できます。",
+    "「練習」画面では、再生と一時停止、速度変更、区間の繰り返し、ループの保存ができます。",
+    "曲名が長くて入りきらないときは、再生中に曲名と演奏者名が横に流れます。ループ再生中は曲名がオレンジ色になります。",
+    "言葉を変えたいときは、設定の「18. 言葉」で日本語と英語を切り替えます。このガイドも選んだ言葉で表示されます。"
+   ],
+   "summary": "画面の見方と、最初の曲を再生するまでの流れです。",
+   "title": "はじめ方",
+   "when": "初めて開いたとき、またはどの画面で何をするか分からなくなったとき。"
+  }
+ },
+ {
+  "en": {
+   "expected": "The added song appears in the selected setlist and plays in Practice. A local audio file is stored inside this browser, so it still plays the next time you open the app.",
+   "mistakes": [
+    "If you did not select the intended setlist first, the song joins a different one. Check the selection before adding.",
+    "A shared link sometimes cannot play directly. Save the audio to your device and add it as a local MP3 instead.",
+    "An export file does not contain the local audio file itself. On another device, add that song again."
+   ],
+   "purpose": "Bring in your own practice songs and start playing and looping them right away.",
+   "related": [
+    "getting-started",
+    "setlists",
+    "tips-troubleshooting"
+   ],
+   "steps": [
+    "First, in Songs, select the setlist the new song should join.",
+    "Open Add Song and pick a method. For a video-site song, search by name or paste its address. For a shared-link audio file, saving it to your device and adding it as a local MP3 is the reliable route.",
+    "For an audio file already on your device, choose it under Local MP3. You can select several files at once.",
+    "Press Add to setlist and play. The new song joins the currently selected setlist and starts playing immediately.",
+    "To fix a song name or details, open that song's edit form in Songs."
+   ],
+   "summary": "How to add songs, and where a newly added song goes.",
+   "title": "Songs",
+   "when": "You want to practice a new song, or fix a song name or its place in a list."
+  },
+  "id": "songs",
+  "ja": {
+   "expected": "追加した曲が選択中のセットリストに入り、練習画面で再生されます。手元の音声ファイルはこのブラウザの中に保存されるので、次に開いたときもそのまま再生できます。",
+   "mistakes": [
+    "入れたいセットリストを先に選んでいないと、思っていた場所と違うセットリストに入ります。追加の前に選択を確認してください。",
+    "共有リンクのままでは再生できないことがあります。そのときは音声を端末に保存し、「ローカルMP3」で追加してください。",
+    "書き出しファイルには手元の音声ファイル自体は入りません。別の端末では、その曲をもう一度追加してください。"
+   ],
+   "purpose": "自分の練習曲を取り込み、すぐに再生とループ練習を始められるようにします。",
+   "related": [
+    "getting-started",
+    "setlists",
+    "tips-troubleshooting"
+   ],
+   "steps": [
+    "まず「曲」画面のセットリストで、曲を入れたいセットリストを選んでおきます。",
+    "「曲の追加」で方法を選びます。動画サイトの曲は検索するか、住所を貼ります。共有リンクの音声は、端末に保存してから「ローカルMP3」で追加するのが確実です。",
+    "手元の音声ファイルは「ローカルMP3」で選びます。複数選ぶこともできます。",
+    "「セットリストに追加して再生」を押します。新しい曲はいま選ばれているセットリストに入り、そのまま再生が始まります。",
+    "曲の名前などを直すときは、「曲」画面でその曲の編集を開きます。"
+   ],
+   "summary": "曲の追加方法と、追加した曲がどこに入るかです。",
+   "title": "曲",
+   "when": "新しい曲を練習したいとき、または曲の名前や並びを直したいとき。"
+  }
+ },
+ {
+  "en": {
+   "expected": "Saved loops can be repeated any time with one tap. Names and notes are edited right in the list, without moving to another screen.",
+   "mistakes": [
+    "Tapping the name before pressing Edit does not start editing. Press Edit first.",
+    "A loop not starting after a speed change is not a bug. A selected loop never starts from a speed change alone.",
+    "Deleting the loop that is playing also stops the repetition. Deleting a different loop leaves the playing one alone."
+   ],
+   "purpose": "Repeat just the hard part, as many times as you need.",
+   "related": [
+    "loop-sets",
+    "practice-workflows",
+    "tips-troubleshooting"
+   ],
+   "steps": [
+    "In Practice, play the song, set the start and end of the section you want to repeat, and save it. The capture control can also save a section.",
+    "Tap a saved loop to play from that section and start repeating it. An orange title means a loop is playing.",
+    "To fix the name or note, press Edit first. Then tap the name or note text itself to rewrite it in place.",
+    "Changing the speed does not start a loop that is merely selected. Tap the loop itself when you want it to start.",
+    "Hold a speed slider briefly before dragging it sideways. Dragging immediately scrolls the screen instead."
+   ],
+   "summary": "Creating and editing repeating sections, and how speed interacts with them.",
+   "title": "Loops",
+   "when": "You want to drill a short section, or fix a saved loop."
+  },
+  "id": "loops",
+  "ja": {
+   "expected": "保存したループはいつでも押して繰り返せます。名前とメモは一覧の中で直せて、別の画面に移動しません。",
+   "mistakes": [
+    "「編集」を押す前に名前を押しても書き換えは始まりません。先に「編集」を押してください。",
+    "速度を変えたのにループが始まらないのは不具合ではありません。選択中のループは、速度変更だけでは再生を始めない決まりです。",
+    "再生中のループを消すと繰り返しも止まります。別のループを消しても、再生中のループはそのままです。"
+   ],
+   "purpose": "苦手な部分だけを何度も繰り返して練習できるようにします。",
+   "related": [
+    "loop-sets",
+    "practice-workflows",
+    "tips-troubleshooting"
+   ],
+   "steps": [
+    "練習画面で曲を再生し、繰り返したい区間の始まりと終わりを決めて保存します。キャプチャの操作でも区間を保存できます。",
+    "保存したループを押すと、その区間から再生され、繰り返しが始まります。曲名がオレンジ色の間はループ再生中です。",
+    "名前やメモを直すときは、まず「編集」を押します。そのあと名前やメモの文字自体を押すと、その場で書き換えられます。",
+    "速度を変えても、選ばれているだけのループは勝手に再生を始めません。始めたいときはループ自体を押してください。",
+    "速度のつまみは、少し押し続けてから横に動かします。すぐ動かすと画面の移動が優先されます。"
+   ],
+   "summary": "区間を繰り返すループの作り方、直し方、速度との関係です。",
+   "title": "ループ",
+   "when": "短い部分を集中して練習したいとき、または保存したループを直したいとき。"
+  }
+ },
+ {
+  "en": {
+   "expected": "One loop can belong to several sets. A loop in no set is marked as not set.",
+   "mistakes": [
+    "Do not look for a creation tab. Creation starts from the button at the top of the list.",
+    "Removing a loop from a set does not delete the loop. Only its membership in that set goes away."
+   ],
+   "purpose": "Collect loops from several songs around one theme or weakness, and practice them together.",
+   "related": [
+    "loops",
+    "setlists",
+    "practice-workflows"
+   ],
+   "steps": [
+    "Open the loop set list in Loops. Create a new set with the Create loop set button at the top of the list. There is no separate creation tab.",
+    "To start from a ready-made grouping, tap a template on the creation screen. Anything that already exists is not duplicated.",
+    "To put a loop into a set, open that loop's edit form and tap the set in the loop-set popup. Tap again to remove it.",
+    "Selecting a loop in Practice may show the set panel at the side, where you can also add, remove, or create sets. Settings controls when that panel appears.",
+    "Open a set to practice its loops in order. Renaming, reordering, and deleting also happen there."
+   ],
+   "summary": "Gathering loops across different songs.",
+   "title": "Loop Sets",
+   "when": "You want to group loops by topic, or practice them in order."
+  },
+  "id": "loop-sets",
+  "ja": {
+   "expected": "一つのループを複数のセットに入れられます。どのセットにも入っていないループには「未設定」と出ます。",
+   "mistakes": [
+    "作成用の切り替えを探さないでください。作成は一覧の上のボタンから始めます。",
+    "セットから外してもループ自体は消えません。消えるのは、そのセットとのつながりだけです。"
+   ],
+   "purpose": "苦手な部分や課題ごとに、複数の曲のループをまとめて練習できるようにします。",
+   "related": [
+    "loops",
+    "setlists",
+    "practice-workflows"
+   ],
+   "steps": [
+    "「ループ」画面のループセット一覧を開きます。新しいセットは、一覧の上にある「＋ ループセット作成」から作ります。作成専用の画面切り替えはありません。",
+    "型から作りたいときは、作成画面の見本を押します。すでにあるものは重なって作られません。",
+    "ループをセットに入れるには、そのループの編集を開き、ループセットの小さな画面で入れたいセットを押します。もう一度押すと外れます。",
+    "練習画面でループを選ぶと、横にセットの画面が出ることがあります。そこでも入れたり外したり、新しく作ったりできます。出る条件は設定で変えられます。",
+    "セットを開くと中のループを順番に練習できます。名前の変更、並び替え、削除もそこでできます。"
+   ],
+   "summary": "曲をまたいでループを集める方法です。",
+   "title": "ループセット",
+   "when": "同じ課題のループを集めたいとき、または順番に通して練習したいとき。"
+  }
+ },
+ {
+  "en": {
+   "expected": "You can practice the selected setlist in order. The list that opens first can be renamed in Settings. That list itself cannot be deleted, but its songs can be changed.",
+   "mistakes": [
+    "Do not look for a creation tab. Creation starts from the button at the top of the list.",
+    "Removing a song from a list does not delete the song or its loops. It only leaves that list."
+   ],
+   "purpose": "Line songs up for a practice session or a performance, and move through them in order.",
+   "related": [
+    "songs",
+    "loop-sets",
+    "practice-workflows"
+   ],
+   "steps": [
+    "Open the setlist list in Songs. Create a new list with the Create setlist button at the top of the list. There is no separate creation tab.",
+    "To start from a ready-made grouping, tap a template on the creation screen. Missing sample songs are added automatically, without duplicates.",
+    "Edit the contents to add or remove songs and change their order. The same song can be in several setlists.",
+    "Keep the setlist you are practicing selected: a newly added song joins it and starts playing.",
+    "The information bar at the top of Practice shows the current setlist and your position in it, and moves to the previous or next song."
+   ],
+   "summary": "Gathering songs and deciding their order.",
+   "title": "Setlists",
+   "when": "You want to practice a group of songs together, or decide where new songs will land."
+  },
+  "id": "setlists",
+  "ja": {
+   "expected": "選んだセットリストの曲を順番に練習できます。最初に開かれるリストは、設定で名前を変えられます。そのリスト自体は消せませんが、中の曲は入れ替えられます。",
+   "mistakes": [
+    "作成用の切り替えを探さないでください。作成は一覧の上のボタンから始めます。",
+    "曲を外しても曲自体やそのループは消えません。外れるのは、そのリストからだけです。"
+   ],
+   "purpose": "練習や演奏の流れに合わせて曲を並べ、順番に進められるようにします。",
+   "related": [
+    "songs",
+    "loop-sets",
+    "practice-workflows"
+   ],
+   "steps": [
+    "「曲」画面のセットリスト一覧を開きます。新しいリストは、一覧の上にある「＋ セットリスト作成」から作ります。作成専用の画面切り替えはありません。",
+    "型から作りたいときは、作成画面の見本を押します。見本の曲が足りないときは自動で補われ、重なりません。",
+    "中身を編集して曲を足したり外したり、順番を変えたりします。同じ曲を複数のセットリストに入れられます。",
+    "練習したいセットリストを選んでおくと、新しく追加した曲はそこに入って再生されます。",
+    "練習画面の上の情報欄では、今のセットリストと何曲目かが見え、前後の曲へ移れます。"
+   ],
+   "summary": "曲を集めて順番を決める方法です。",
+   "title": "セットリスト",
+   "when": "曲をまとめて練習したいとき、または新しい曲の入る場所を決めたいとき。"
+  }
+ },
+ {
+  "en": {
+   "expected": "You can move between the whole song, the hard parts, and themed collections. Opening this guide during playback leaves playback and the Practice screen untouched.",
+   "mistakes": [
+    "Repeating at full speed from the start also cements mistakes. Slow down and play it accurately first.",
+    "Practicing only loops leaves you unable to rejoin the song. Always check the whole song at the end."
+   ],
+   "purpose": "Build a clear order of practice around the day's goal.",
+   "related": [
+    "loops",
+    "loop-sets",
+    "setlists"
+   ],
+   "steps": [
+    "Choose a setlist and listen through a song, saving loops where you stumble.",
+    "Repeat a saved loop slowly, then raise the speed a little at a time. A speed change alone does not start a selected loop, so tap the loop to begin.",
+    "Use the name for the place or topic and the note for what to watch. To edit them, press Edit, then tap the text itself.",
+    "Gather loops with the same theme into a loop set, and on another day practice just that set.",
+    "Finish by playing the whole song and checking that the practiced part works in context."
+   ],
+   "summary": "Combining songs, loops, and sets into a practice routine.",
+   "title": "Practice Workflows",
+   "when": "You are deciding what to practice first, or want a short session to count."
+  },
+  "id": "practice-workflows",
+  "ja": {
+   "expected": "曲全体、苦手な部分、課題ごとの集まりを行き来しながら練習できます。再生中にガイドを開いても、再生と練習画面はそのままです。",
+   "mistakes": [
+    "最初から元の速度で繰り返すと、間違いも一緒に固まります。まず遅くして正確に弾いてください。",
+    "ループだけを練習して終わると、曲の流れに戻れません。最後に通して確かめてください。"
+   ],
+   "purpose": "その日の課題に合わせて、迷いの少ない練習の順番を作ります。",
+   "related": [
+    "loops",
+    "loop-sets",
+    "setlists"
+   ],
+   "steps": [
+    "まずセットリストを選んで曲を通して聞き、つまずく場所に印を付けるつもりでループを保存します。",
+    "保存したループを遅い速度で繰り返し、弾けるようになったら少しずつ速度を上げます。速度変更だけでは選択中のループは始まらないので、始めるときはループを押します。",
+    "名前には場所や課題、メモには気をつける点を書きます。直すときは「編集」のあと、文字自体を押します。",
+    "同じ課題のループはループセットに集め、別の日はそのセットだけを通して練習します。",
+    "終わったら曲を通して再生し、練習した部分が流れの中で弾けるか確かめます。"
+   ],
+   "summary": "曲、ループ、セットを組み合わせた練習の流れです。",
+   "title": "練習の進め方",
+   "when": "何から練習するか決めたいとき、または短い時間で効率よく進めたいとき。"
+  }
+ },
+ {
+  "en": {
+   "expected": "Most playback trouble is solved by re-adding the song as local audio. Export moves your song and loop records to another place.",
+   "mistakes": [
+    "Storage is separate for each place you open the app. Even on the same device, records do not carry over automatically between different addresses.",
+    "Before sending feedback, note which screen you were on and what you tapped. It makes the report much clearer."
+   ],
+   "purpose": "Solve the common snags yourself and keep your practice records safe.",
+   "related": [
+    "songs",
+    "getting-started",
+    "loops"
+   ],
+   "steps": [
+    "If a shared-link song will not play, save the audio to your device and add it as a local MP3. Local audio is stored inside this browser and still plays next time.",
+    "Your songs and loops are saved automatically inside this browser. To move to another place or device, use export and import in Settings.",
+    "An export does not contain the local audio file itself. Add that song again at the destination.",
+    "If a speed slider will not move, hold it briefly before dragging sideways. Dragging immediately scrolls the screen instead.",
+    "Feedback and fix requests go through the feedback invitation in Settings. Your practice content is not sent."
+   ],
+   "summary": "Saving, shared links, and sending feedback.",
+   "title": "Tips & Troubleshooting",
+   "when": "Something will not play, you are worried about saving, or you want to send feedback."
+  },
+  "id": "tips-troubleshooting",
+  "ja": {
+   "expected": "ほとんどの再生の困りごとは、手元の音声として追加し直すことで解決します。書き出しを使えば、曲やループの記録を別の場所へ移せます。",
+   "mistakes": [
+    "保存先は場所ごとに別々です。同じ端末でも、開く場所が違えば記録は自動では引き継がれません。",
+    "感想を送る前に、困った画面と押した操作を思い出しておくと伝わりやすくなります。"
+   ],
+   "purpose": "よくあるつまずきを自分で解決し、大切な練習記録を守ります。",
+   "related": [
+    "songs",
+    "getting-started",
+    "loops"
+   ],
+   "steps": [
+    "共有リンクの曲が再生できないときは、音声を端末に保存して「ローカルMP3」で追加してください。手元の音声はこのブラウザの中に保存され、次に開いても再生できます。",
+    "保存した曲やループはこのブラウザの中に自動で保存されます。別の場所や別の端末へ移すときは、設定の書き出しと読み込みを使ってください。",
+    "書き出しには手元の音声ファイル自体は入りません。移した先では、その曲をもう一度追加してください。",
+    "速度のつまみが動かないときは、少し押し続けてから横に動かしてください。すぐ動かすと画面の移動が優先されます。",
+    "感想や直してほしい点は、設定画面の感想の案内から送れます。練習の内容は送られません。"
+   ],
+   "summary": "保存、共有リンク、感想の送り方などの対処です。",
+   "title": "コツと困ったとき",
+   "when": "再生できない、保存が心配、または感想や直してほしい点を伝えたいとき。"
+  }
+ }
+];
+/* Help illustrations: language-neutral numbered diagrams embedded
+   as data URIs (no assets/ files, so the single-file export keeps
+   them). Captions and alt text switch with the display language;
+   the numbers in each diagram match the caption order. */
+var HELP_FIGURES = {
+"getting-started": {"src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20420%22%20width%3D%22720%22%20height%3D%22420%22%3E%3Crect%20width%3D%22720%22%20height%3D%22420%22%20fill%3D%22%23f8f4ea%22%2F%3E%3Crect%20x%3D%2245%22%20y%3D%2232%22%20width%3D%22145%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22117.5%22%20y%3D%2275.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E%F0%9F%8E%B8%3C%2Ftext%3E%3Crect%20x%3D%22208%22%20y%3D%2232%22%20width%3D%22145%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22280.5%22%20y%3D%2275.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%F0%9F%94%81%3C%2Ftext%3E%3Crect%20x%3D%22371%22%20y%3D%2232%22%20width%3D%22145%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22443.5%22%20y%3D%2275.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%3C%2Ftext%3E%3Crect%20x%3D%22534%22%20y%3D%2232%22%20width%3D%2290%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22579.0%22%20y%3D%2275.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%E2%9A%99%3C%2Ftext%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2232%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2245%22%20y%3D%2240%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E1%3C%2Ftext%3E%3Crect%20x%3D%2245%22%20y%3D%22122%22%20width%3D%22390%22%20height%3D%22205%22%20rx%3D%2218%22%20fill%3D%22%232a2118%22%20stroke%3D%22%23221d15%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22205%22%20r%3D%2242%22%20fill%3D%22%23c2570b%22%2F%3E%3Ctext%20x%3D%22240%22%20y%3D%22222%22%20font-family%3D%22sans-serif%22%20font-size%3D%2244%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E%E2%96%B6%3C%2Ftext%3E%3Cpath%20d%3D%22M80%20292%20L400%20292%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M80%20292%20L160.0%20292%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22160.0%22%20cy%3D%22292%22%20r%3D%2214%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%22122%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2245%22%20y%3D%22130%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E2%3C%2Ftext%3E%3Crect%20x%3D%22465%22%20y%3D%22122%22%20width%3D%22210%22%20height%3D%22205%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22570%22%20y%3D%22168%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E0.75%C3%97%3C%2Ftext%3E%3Cpath%20d%3D%22M495%20205%20L645%20205%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M495%20205%20L555.0%20205%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22555.0%22%20cy%3D%22205%22%20r%3D%2214%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M495%20268%20L645%20268%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M530%20268%20L610%20268%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%22530%22%20y%3D%22248%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3EA%3C%2Ftext%3E%3Ctext%20x%3D%22610%22%20y%3D%22248%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3EB%3C%2Ftext%3E%3Ctext%20x%3D%22570%22%20y%3D%22312%22%20font-family%3D%22sans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E%E2%86%BB%3C%2Ftext%3E%3Ccircle%20cx%3D%22465%22%20cy%3D%22122%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22465%22%20y%3D%22130%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E3%3C%2Ftext%3E%3Crect%20x%3D%2245%22%20y%3D%22352%22%20width%3D%22630%22%20height%3D%2248%22%20rx%3D%2214%22%20fill%3D%22%23dff0ec%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22360.0%22%20y%3D%22385.36%22%20font-family%3D%22sans-serif%22%20font-size%3D%2226%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%20%201%20%2F%2032%20%20%20%E2%96%B6%3C%2Ftext%3E%3C%2Fsvg%3E", "ja": {"caption": "①上の切り替えで画面を選ぶ ②練習画面で再生する ③速度とA–B区間を調整する", "alt": "4つの画面の切り替え、再生ボタン、速度とA–B区間を示した図"}, "en": {"caption": "1. Pick a screen with the top switcher. 2. Play in Practice. 3. Adjust speed and the A–B section.", "alt": "Diagram of the four-screen switcher, play button, speed and A–B section"}},
+"songs": {"src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20420%22%20width%3D%22720%22%20height%3D%22420%22%3E%3Crect%20width%3D%22720%22%20height%3D%22420%22%20fill%3D%22%23f8f4ea%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%2270%22%20width%3D%22185%22%20height%3D%22280%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%223%22%2F%3E%3Crect%20x%3D%2258%22%20y%3D%22100%22%20width%3D%22139%22%20height%3D%2254%22%20rx%3D%2214%22%20fill%3D%22%23dff0ec%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22127.5%22%20y%3D%22137.8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%20%E2%9C%93%3C%2Ftext%3E%3Crect%20x%3D%2258%22%20y%3D%22178%22%20width%3D%22139%22%20height%3D%2236%22%20rx%3D%2210%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%2258%22%20y%3D%22230%22%20width%3D%22139%22%20height%3D%2236%22%20rx%3D%2210%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%2258%22%20y%3D%22282%22%20width%3D%22139%22%20height%3D%2236%22%20rx%3D%2210%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2270%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2235%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E1%3C%2Ftext%3E%3Cpath%20d%3D%22M232%20210%20L272%20210%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M272%20210%20L258%20217%20M272%20210%20L258%20203%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Crect%20x%3D%22285%22%20y%3D%2255%22%20width%3D%22185%22%20height%3D%22310%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%22308%22%20y%3D%2285%22%20width%3D%22139%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22377.5%22%20y%3D%22127.8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%E2%8C%95%20%E2%99%AB%3C%2Ftext%3E%3Crect%20x%3D%22308%22%20y%3D%22173%22%20width%3D%22139%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22377.5%22%20y%3D%22215.8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%F0%9F%94%97%3C%2Ftext%3E%3Crect%20x%3D%22308%22%20y%3D%22261%22%20width%3D%22139%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23fbe9d7%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22377.5%22%20y%3D%22303.8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3EMP3%3C%2Ftext%3E%3Ccircle%20cx%3D%22285%22%20cy%3D%2255%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22285%22%20y%3D%2263%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E2%3C%2Ftext%3E%3Cpath%20d%3D%22M482%20210%20L522%20210%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M522%20210%20L508%20217%20M522%20210%20L508%20203%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Crect%20x%3D%22535%22%20y%3D%2295%22%20width%3D%22155%22%20height%3D%22230%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%22612%22%20cy%3D%22170%22%20r%3D%2238%22%20fill%3D%22%23c2570b%22%2F%3E%3Ctext%20x%3D%22612%22%20y%3D%22186%22%20font-family%3D%22sans-serif%22%20font-size%3D%2238%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E%E2%96%B6%3C%2Ftext%3E%3Crect%20x%3D%22558%22%20y%3D%22235%22%20width%3D%22109%22%20height%3D%2220%22%20rx%3D%2210%22%20fill%3D%22%23cbbfa4%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%22578%22%20y%3D%22268%22%20width%3D%2269%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23cbbfa4%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%22535%22%20cy%3D%2295%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22535%22%20y%3D%22103%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E3%3C%2Ftext%3E%3C%2Fsvg%3E", "ja": {"caption": "①入れたいセットリストを先に選ぶ ②追加方法を選ぶ（手元の音声はMP3が確実） ③追加されて再生が始まる", "alt": "セットリストを選び、曲を追加して再生する流れの図"}, "en": {"caption": "1. Select the destination setlist first. 2. Choose how to add (local MP3 is the reliable route). 3. The song is added and plays.", "alt": "Diagram of selecting a setlist, adding a song, and playing it"}},
+"loops": {"src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20420%22%20width%3D%22720%22%20height%3D%22420%22%3E%3Crect%20width%3D%22720%22%20height%3D%22420%22%20fill%3D%22%23f8f4ea%22%2F%3E%3Crect%20x%3D%2245%22%20y%3D%2245%22%20width%3D%22630%22%20height%3D%22130%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M90%20115%20L630%20115%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M235%20115%20L485%20115%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22235%22%20cy%3D%22115%22%20r%3D%2217%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22235%22%20y%3D%2292%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3EA%3C%2Ftext%3E%3Ccircle%20cx%3D%22485%22%20cy%3D%22115%22%20r%3D%2217%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22485%22%20y%3D%2292%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3EB%3C%2Ftext%3E%3Ctext%20x%3D%22360%22%20y%3D%22152%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E%E2%86%BB%3C%2Ftext%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2245%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2245%22%20y%3D%2253%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E1%3C%2Ftext%3E%3Crect%20x%3D%2245%22%20y%3D%22215%22%20width%3D%22630%22%20height%3D%22150%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2292%22%20cy%3D%22262%22%20r%3D%2211%22%20fill%3D%22%23c2570b%22%2F%3E%3Crect%20x%3D%22118%22%20y%3D%22248%22%20width%3D%22250%22%20height%3D%2228%22%20rx%3D%228%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M118%20284%20L368%20284%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%228%206%22%2F%3E%3Crect%20x%3D%22118%22%20y%3D%22302%22%20width%3D%22360%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M118%20334%20L478%20334%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%228%206%22%2F%3E%3Crect%20x%3D%22540%22%20y%3D%22238%22%20width%3D%22105%22%20height%3D%2254%22%20rx%3D%2214%22%20fill%3D%22%23fbe9d7%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22592.5%22%20y%3D%22277.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E%E2%9C%8E%3C%2Ftext%3E%3Ctext%20x%3D%22430%22%20y%3D%22272%22%20font-family%3D%22sans-serif%22%20font-size%3D%2240%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%F0%9F%91%86%3C%2Ftext%3E%3Ccircle%20cx%3D%22540%22%20cy%3D%22238%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22540%22%20y%3D%22246%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E2%3C%2Ftext%3E%3Ccircle%20cx%3D%22118%22%20cy%3D%22302%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22118%22%20y%3D%22310%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E3%3C%2Ftext%3E%3C%2Fsvg%3E", "ja": {"caption": "①A–B区間を決めて保存する ②先に「編集」を押す ③名前・メモの文字自体を押してその場で直す", "alt": "A–B区間と、編集ボタンから名前・メモをその場で直す操作の図"}, "en": {"caption": "1. Set the A–B section and save. 2. Press Edit first. 3. Tap the name or note text itself to edit in place.", "alt": "Diagram of the A–B section and editing a loop name and note in place after Edit"}},
+"loop-sets": {"src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20420%22%20width%3D%22720%22%20height%3D%22420%22%3E%3Crect%20width%3D%22720%22%20height%3D%22420%22%20fill%3D%22%23f8f4ea%22%2F%3E%3Crect%20x%3D%2240%22%20y%3D%2290%22%20width%3D%22360%22%20height%3D%22110%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2285%22%20cy%3D%22132%22%20r%3D%2211%22%20fill%3D%22%23c2570b%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%22118%22%20width%3D%22210%22%20height%3D%2228%22%20rx%3D%228%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%22160%22%20width%3D%22150%22%20height%3D%2222%22%20rx%3D%228%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Crect%20x%3D%22110%22%20y%3D%22240%22%20width%3D%22150%22%20height%3D%2248%22%20rx%3D%2214%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22185.0%22%20y%3D%22274.08%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%235c5344%22%20text-anchor%3D%22middle%22%3E%E2%80%94%3C%2Ftext%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%2290%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2240%22%20y%3D%2298%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E1%3C%2Ftext%3E%3Cpath%20d%3D%22M412%20145%20L452%20145%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M452%20145%20L438%20152%20M452%20145%20L438%20138%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Crect%20x%3D%22465%22%20y%3D%2240%22%20width%3D%22220%22%20height%3D%22340%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%224%22%2F%3E%3Ctext%20x%3D%22645%22%20y%3D%2282%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%235c5344%22%20text-anchor%3D%22middle%22%3E%E2%9C%95%3C%2Ftext%3E%3Crect%20x%3D%22492%22%20y%3D%22105%22%20width%3D%22166%22%20height%3D%2254%22%20rx%3D%2214%22%20fill%3D%22%23dff0ec%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22575.0%22%20y%3D%22142.8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E%E2%86%BB%20%E2%9C%93%3C%2Ftext%3E%3Crect%20x%3D%22492%22%20y%3D%22177%22%20width%3D%22166%22%20height%3D%2254%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22575.0%22%20y%3D%22214.8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%E2%86%BB%20%EF%BC%8B%3C%2Ftext%3E%3Crect%20x%3D%22492%22%20y%3D%22249%22%20width%3D%22166%22%20height%3D%2254%22%20rx%3D%2214%22%20fill%3D%22%23dff0ec%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22575.0%22%20y%3D%22286.8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E%E2%86%BB%20%E2%9C%93%3C%2Ftext%3E%3Crect%20x%3D%22492%22%20y%3D%22322%22%20width%3D%22166%22%20height%3D%2244%22%20rx%3D%2214%22%20fill%3D%22%23fbe9d7%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22575.0%22%20y%3D%22354.08%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E%EF%BC%8B%20%E2%86%BB%3C%2Ftext%3E%3Ccircle%20cx%3D%22465%22%20cy%3D%2240%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22465%22%20y%3D%2248%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E2%3C%2Ftext%3E%3Ccircle%20cx%3D%22492%22%20cy%3D%22322%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22492%22%20y%3D%22330%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E3%3C%2Ftext%3E%3C%2Fsvg%3E", "ja": {"caption": "①ループを選ぶ／編集を開く ②小さな画面でセットを押して入れる・外す ③「＋」で新しいセットも作れる", "alt": "ループと、セットを入れたり外したりする小さな画面の図"}, "en": {"caption": "1. Select a loop or open its edit form. 2. Tap a set in the popup to add or remove. 3. Create a new set with +.", "alt": "Diagram of a loop and the popup for adding it to or removing it from loop sets"}},
+"setlists": {"src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20420%22%20width%3D%22720%22%20height%3D%22420%22%3E%3Crect%20width%3D%22720%22%20height%3D%22420%22%20fill%3D%22%23f8f4ea%22%2F%3E%3Crect%20x%3D%2245%22%20y%3D%2238%22%20width%3D%22330%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22%23fbe9d7%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22210.0%22%20y%3D%2281.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E%EF%BC%8B%20%E2%99%AB%E2%99%AB%3C%2Ftext%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2238%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2245%22%20y%3D%2246%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E1%3C%2Ftext%3E%3Crect%20x%3D%22405%22%20y%3D%2238%22%20width%3D%2285%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22447.5%22%20y%3D%2278.36%22%20font-family%3D%22sans-serif%22%20font-size%3D%2226%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%20%E2%98%85%3C%2Ftext%3E%3Crect%20x%3D%22500%22%20y%3D%2238%22%20width%3D%2285%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22542.5%22%20y%3D%2278.36%22%20font-family%3D%22sans-serif%22%20font-size%3D%2226%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%20%E2%99%A5%3C%2Ftext%3E%3Crect%20x%3D%22595%22%20y%3D%2238%22%20width%3D%2285%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22637.5%22%20y%3D%2278.36%22%20font-family%3D%22sans-serif%22%20font-size%3D%2226%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%20%E2%9A%A1%3C%2Ftext%3E%3Ccircle%20cx%3D%22405%22%20cy%3D%2238%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22405%22%20y%3D%2246%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E2%3C%2Ftext%3E%3Crect%20x%3D%2245%22%20y%3D%22135%22%20width%3D%22630%22%20height%3D%22245%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2292%22%20y%3D%22196%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E1%3C%2Ftext%3E%3Crect%20x%3D%22130%22%20y%3D%22168%22%20width%3D%22360%22%20height%3D%2230%22%20rx%3D%228%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22575%22%20y%3D%22200%22%20font-family%3D%22sans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22700%22%20fill%3D%22%235c5344%22%20text-anchor%3D%22middle%22%3E%E2%86%95%3C%2Ftext%3E%3Ctext%20x%3D%22640%22%20y%3D%22200%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E%E2%96%B6%3C%2Ftext%3E%3Ctext%20x%3D%2292%22%20y%3D%22268%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E2%3C%2Ftext%3E%3Crect%20x%3D%22130%22%20y%3D%22240%22%20width%3D%22360%22%20height%3D%2230%22%20rx%3D%228%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22575%22%20y%3D%22272%22%20font-family%3D%22sans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22700%22%20fill%3D%22%235c5344%22%20text-anchor%3D%22middle%22%3E%E2%86%95%3C%2Ftext%3E%3Ctext%20x%3D%22640%22%20y%3D%22272%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%235c5344%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%3C%2Ftext%3E%3Ctext%20x%3D%2292%22%20y%3D%22340%22%20font-family%3D%22sans-serif%22%20font-size%3D%2230%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E3%3C%2Ftext%3E%3Crect%20x%3D%22130%22%20y%3D%22312%22%20width%3D%22360%22%20height%3D%2230%22%20rx%3D%228%22%20fill%3D%22%23f8f4ea%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22575%22%20y%3D%22344%22%20font-family%3D%22sans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22700%22%20fill%3D%22%235c5344%22%20text-anchor%3D%22middle%22%3E%E2%86%95%3C%2Ftext%3E%3Ctext%20x%3D%22640%22%20y%3D%22344%22%20font-family%3D%22sans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%235c5344%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%3C%2Ftext%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%22135%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2245%22%20y%3D%22143%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E3%3C%2Ftext%3E%3C%2Fsvg%3E", "ja": {"caption": "①一覧の上の「＋」から作る ②見本からも作れる ③曲の順番を並び替える", "alt": "セットリスト作成ボタン、見本、曲の並び替えの図"}, "en": {"caption": "1. Create from the + button at the top of the list. 2. Templates also work. 3. Reorder the songs.", "alt": "Diagram of the create-setlist button, templates, and reordering songs"}},
+"practice-workflows": {"src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20420%22%20width%3D%22720%22%20height%3D%22420%22%3E%3Crect%20width%3D%22720%22%20height%3D%22420%22%20fill%3D%22%23f8f4ea%22%2F%3E%3Crect%20x%3D%2270%22%20y%3D%2255%22%20width%3D%22250%22%20height%3D%22120%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22195%22%20y%3D%22129%22%20font-family%3D%22sans-serif%22%20font-size%3D%2238%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%20%E2%86%BB%3C%2Ftext%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%2255%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2270%22%20y%3D%2263%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E1%3C%2Ftext%3E%3Crect%20x%3D%22400%22%20y%3D%2255%22%20width%3D%22250%22%20height%3D%22120%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22525%22%20y%3D%22129%22%20font-family%3D%22sans-serif%22%20font-size%3D%2238%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E%E2%86%BB%200.50%C3%97%3C%2Ftext%3E%3Ccircle%20cx%3D%22400%22%20cy%3D%2255%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22400%22%20y%3D%2263%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E2%3C%2Ftext%3E%3Crect%20x%3D%22400%22%20y%3D%22235%22%20width%3D%22250%22%20height%3D%22120%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22525%22%20y%3D%22309%22%20font-family%3D%22sans-serif%22%20font-size%3D%2238%22%20font-weight%3D%22700%22%20fill%3D%22%23c2570b%22%20text-anchor%3D%22middle%22%3E%E2%86%97%201.00%C3%97%3C%2Ftext%3E%3Ccircle%20cx%3D%22400%22%20cy%3D%22235%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22400%22%20y%3D%22243%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E3%3C%2Ftext%3E%3Crect%20x%3D%2270%22%20y%3D%22235%22%20width%3D%22250%22%20height%3D%22120%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22195%22%20y%3D%22309%22%20font-family%3D%22sans-serif%22%20font-size%3D%2238%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E%E2%99%AB%20%E2%9C%93%3C%2Ftext%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%22235%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2270%22%20y%3D%22243%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E4%3C%2Ftext%3E%3Cpath%20d%3D%22M332%20115%20L388%20115%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M388%20115%20L374%20122%20M388%20115%20L374%20108%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M525%20187%20L525%20223%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M525%20223%20L518%20209%20M525%20223%20L532%20209%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M388%20295%20L332%20295%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M332%20295%20L346%20288%20M332%20295%20L346%20302%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M195%20223%20L195%20187%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M195%20187%20L202%20201%20M195%20187%20L188%20201%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E", "ja": {"caption": "①通して聞いてループを保存 ②遅い速度で繰り返す ③少しずつ速度を上げる ④最後に曲を通して確かめる", "alt": "聞く、遅く繰り返す、速度を上げる、通して確かめる練習の循環図"}, "en": {"caption": "1. Listen through and save loops. 2. Repeat slowly. 3. Raise the speed a little at a time. 4. Finish by playing the whole song.", "alt": "Diagram of the practice cycle: listen, repeat slowly, speed up, play the whole song"}},
+"tips-troubleshooting": {"src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20420%22%20width%3D%22720%22%20height%3D%22420%22%3E%3Crect%20width%3D%22720%22%20height%3D%22420%22%20fill%3D%22%23f8f4ea%22%2F%3E%3Crect%20x%3D%2240%22%20y%3D%2245%22%20width%3D%22150%22%20height%3D%2272%22%20rx%3D%2214%22%20fill%3D%22%23fbe7e3%22%20stroke%3D%22%23b3372a%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22115.0%22%20y%3D%2293.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23b3372a%22%20text-anchor%3D%22middle%22%3E%F0%9F%94%97%20%E2%9C%95%3C%2Ftext%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%2245%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2240%22%20y%3D%2253%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E1%3C%2Ftext%3E%3Cpath%20d%3D%22M202%2081%20L242%2081%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M242%2081%20L228%2088%20M242%2081%20L228%2074%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Crect%20x%3D%22255%22%20y%3D%2245%22%20width%3D%22150%22%20height%3D%2272%22%20rx%3D%2214%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22330.0%22%20y%3D%2293.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%F0%9F%93%B1%20%E2%AC%87%3C%2Ftext%3E%3Cpath%20d%3D%22M417%2081%20L457%2081%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M457%2081%20L443%2088%20M457%2081%20L443%2074%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Crect%20x%3D%22470%22%20y%3D%2245%22%20width%3D%22190%22%20height%3D%2272%22%20rx%3D%2214%22%20fill%3D%22%23dff0ec%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22565.0%22%20y%3D%2293.24%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3EMP3%20%E2%9C%93%3C%2Ftext%3E%3Crect%20x%3D%2240%22%20y%3D%22175%22%20width%3D%22300%22%20height%3D%22200%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22190%22%20y%3D%22255%22%20font-family%3D%22sans-serif%22%20font-size%3D%2248%22%20font-weight%3D%22700%22%20fill%3D%22%2314655a%22%20text-anchor%3D%22middle%22%3E%F0%9F%92%BE%20%E2%9C%93%3C%2Ftext%3E%3Cpath%20d%3D%22M85%20320%20L295%20320%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M85%20320%20L232.0%20320%22%20stroke%3D%22%23c2570b%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22232.0%22%20cy%3D%22320%22%20r%3D%2214%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%22175%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%2240%22%20y%3D%22183%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E2%3C%2Ftext%3E%3Crect%20x%3D%22385%22%20y%3D%22175%22%20width%3D%22295%22%20height%3D%22200%22%20rx%3D%2218%22%20fill%3D%22%23fffdf8%22%20stroke%3D%22%23cbbfa4%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22455%22%20y%3D%22255%22%20font-family%3D%22sans-serif%22%20font-size%3D%2244%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%F0%9F%93%B1%3C%2Ftext%3E%3Ctext%20x%3D%22610%22%20y%3D%22255%22%20font-family%3D%22sans-serif%22%20font-size%3D%2244%22%20font-weight%3D%22700%22%20fill%3D%22%23221d15%22%20text-anchor%3D%22middle%22%3E%F0%9F%92%BB%3C%2Ftext%3E%3Cpath%20d%3D%22M492%20240%20L568%20240%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M568%20240%20L554%20247%20M568%20240%20L554%20233%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M568%20282%20L492%20282%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M492%20282%20L506%20275%20M492%20282%20L506%20289%22%20stroke%3D%22%2314655a%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Crect%20x%3D%22462%22%20y%3D%22315%22%20width%3D%22140%22%20height%3D%2244%22%20rx%3D%2214%22%20fill%3D%22%23fbe7e3%22%20stroke%3D%22%23b3372a%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%22532.0%22%20y%3D%22346.36%22%20font-family%3D%22sans-serif%22%20font-size%3D%2226%22%20font-weight%3D%22700%22%20fill%3D%22%23b3372a%22%20text-anchor%3D%22middle%22%3EMP3%20%E2%9C%95%3C%2Ftext%3E%3Ccircle%20cx%3D%22385%22%20cy%3D%22175%22%20r%3D%2219%22%20fill%3D%22%23c2570b%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223%22%2F%3E%3Ctext%20x%3D%22385%22%20y%3D%22183%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E3%3C%2Ftext%3E%3C%2Fsvg%3E", "ja": {"caption": "①共有リンクが再生できないときは端末に保存してMP3で追加 ②記録はブラウザに自動保存 ③書き出し・読み込みで移せるが、音声ファイル自体は入らない", "alt": "共有リンクからMP3追加への対処、自動保存、書き出し・読み込みの図"}, "en": {"caption": "1. If a shared link will not play, save it to your device and add it as MP3. 2. Records save automatically in the browser. 3. Export/import moves records, but not the audio file itself.", "alt": "Diagram of the shared-link to MP3 fix, automatic browser saving, and export/import"}}
+};
+function helpFigureHtml(id){
+var f = HELP_FIGURES[id]; if (!f) return "";
+var c = f[LANG === "en"? "en": "ja"];
+return '<figure class="help-figure"><img src="' + f.src + '" alt="' + esc(c.alt) + '" width="720" height="420" loading="lazy" decoding="async"><figcaption>' + esc(c.caption) + '</figcaption></figure>';
+}
+var helpTopicId = null;
+var helpReturnFocus = null;
+function helpTopicById(id){ for (var i = 0; i < HELP_TOPICS.length; i++) if (HELP_TOPICS[i].id === id) return HELP_TOPICS[i]; return null; }
+function renderHelpCenter(){
+var root = document.getElementById("helpCenter");
+var sheet = document.getElementById("helpCenterSheet");
+if (!root || !sheet || root.hidden) return;
+var ui = HELP_UI[LANG === "en"? "en": "ja"];
+var topic = helpTopicId? helpTopicById(helpTopicId): null;
+var html = '<div class="help-head"><h2 id="helpCenterTitle">' + esc(ui.title) + '</h2>' +
+'<button class="btn small" type="button" data-help-action="close" aria-label="' + esc(ui.close) + '">✕ ' + esc(ui.close) + '</button></div>';
+if (!topic){
+html += '<p class="help-intro">' + esc(ui.intro) + '</p><ol class="help-index">' +
+HELP_TOPICS.map(function(tp){
+var c = tp[LANG === "en"? "en": "ja"];
+return '<li><button type="button" data-help-topic="' + esc(tp.id) + '"><span class="help-topic-title">' + esc(c.title) + '</span><span class="help-topic-summary">' + esc(c.summary) + '</span></button></li>';
+}).join("") + '</ol>';
+} else {
+var c = topic[LANG === "en"? "en": "ja"];
+html += '<button class="btn small" type="button" data-help-action="back">← ' + esc(ui.back) + '</button>' +
+'<article class="help-article"><h3>' + esc(c.title) + '</h3><p class="help-intro">' + esc(c.summary) + '</p>' + helpFigureHtml(topic.id) +
+'<h4>' + esc(ui.purpose) + '</h4><p>' + esc(c.purpose) + '</p>' +
+'<h4>' + esc(ui.when) + '</h4><p>' + esc(c.when) + '</p>' +
+'<h4>' + esc(ui.steps) + '</h4><ol>' + c.steps.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ol>' +
+'<h4>' + esc(ui.expected) + '</h4><p>' + esc(c.expected) + '</p>' +
+'<h4>' + esc(ui.mistakes) + '</h4><ul>' + c.mistakes.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>' +
+'<h4>' + esc(ui.related) + '</h4><div class="help-related">' +
+c.related.map(function(id){
+var r = helpTopicById(id); if (!r) return "";
+return '<button class="btn small" type="button" data-help-topic="' + esc(id) + '">' + esc(r[LANG === "en"? "en": "ja"].title) + '</button>';
+}).join("") + '</div></article>';
+}
+sheet.innerHTML = html;
+sheet.scrollTop = 0;
+}
+function openHelpCenter(){
+var root = document.getElementById("helpCenter");
+if (!root) return;
+helpReturnFocus = document.activeElement || null;
+helpTopicId = null;
+root.hidden = false;
+renderHelpCenter();
+var closeBtn = root.querySelector('[data-help-action="close"]');
+if (closeBtn) closeBtn.focus();
+}
+function closeHelpCenter(){
+var root = document.getElementById("helpCenter");
+if (!root) return;
+root.hidden = true;
+helpTopicId = null;
+if (helpReturnFocus && helpReturnFocus.focus) helpReturnFocus.focus();
+helpReturnFocus = null;
+}
+(function(){
+var root = document.getElementById("helpCenter");
+if (!root) return;
+root.addEventListener("click", function(e){
+if (e.target === root){ closeHelpCenter(); return; }
+var topicBtn = e.target.closest? e.target.closest("[data-help-topic]"): null;
+if (topicBtn){ helpTopicId = topicBtn.getAttribute("data-help-topic"); renderHelpCenter(); return; }
+var actBtn = e.target.closest? e.target.closest("[data-help-action]"): null;
+if (!actBtn) return;
+var act = actBtn.getAttribute("data-help-action");
+if (act === "close") closeHelpCenter();
+else if (act === "back"){ helpTopicId = null; renderHelpCenter(); }
+});
+document.addEventListener("keydown", function(e){
+if (e.key === "Escape" && !root.hidden) closeHelpCenter();
+});
+})();
+
 })();
 </script>
 </body>
