@@ -1297,7 +1297,7 @@ header.intro{margin-bottom:6px}
 <div class="row">
 <div><label for="ytTitle">曲名</label><input id="ytTitle" type="text" placeholder="URLを貼ると自動で入ります（手入力もOK）"></div>
 <div><label for="ytUrl">YouTubeのURL</label><input id="ytUrl" type="url" placeholder="https://www.youtube.com/watch?v=…"></div>
-<button class="btn primary" id="addYt" type="button">セットリストに追加</button>
+<button class="btn primary" id="addYt" type="button">セットリストに追加して再生</button>
 <p class="hint">YouTubeのURLを貼り付けると、動画のタイトルが曲名に自動で入ります。</p>
 </div>
 </div>
@@ -1306,7 +1306,7 @@ header.intro{margin-bottom:6px}
 <div class="row">
 <div><label for="drTitle">曲名</label><input id="drTitle" type="text" placeholder="例：スタジオ録音 2026-11-15"></div>
 <div><label for="drUrl">Drive共有リンク、またはMP3のURL</label><input id="drUrl" type="url" placeholder="https://drive.google.com/file/d/…/view?usp=sharing"></div>
-<button class="btn primary" id="addDrive" type="button">セットリストに追加</button>
+<button class="btn primary" id="addDrive" type="button">セットリストに追加して再生</button>
 <p class="hint">Driveは「リンクを知っている全員が閲覧可」に共有したリンクを貼ってください。</p>
 <div class="flow-box" aria-label="MP3をダウンロードしてローカルで追加する流れ">
 <h4>▶ Driveの曲は、この流れがおすすめです</h4>
@@ -1324,7 +1324,7 @@ header.intro{margin-bottom:6px}
 <div class="add-panel" id="panel-local">
 <div class="row">
 <div><label for="localFiles">MP3ファイル（複数OK）</label><input id="localFiles" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple></div>
-<button class="btn primary" id="addLocal" type="button">セットリストに追加</button>
+<button class="btn primary" id="addLocal" type="button">セットリストに追加して再生</button>
 <p class="hint"><strong>Driveの曲はここがゴールです：</strong>DriveからダウンロードしたMP3をここで選ぶと、確実に再生・ループできます。ファイルはこのブラウザ内に保存され、ページを開き直しても再生できます（どこにもアップロードされません）。</p>
 </div>
 </div>
@@ -2967,6 +2967,7 @@ var PAIRS = [
 ["YouTubeを追加", "Add YouTube"],
 ["ローカルMP3", "Local MP3"],
 ["セットリストに追加", "Add to setlist"],
+["セットリストに追加して再生", "Add to setlist & play"],
 ["セットリスト", "Setlist"],
 ["曲名", "Title"],
 ["曲を選んでください", "Select a song"],
@@ -4700,17 +4701,46 @@ fetchYtMeta(url).then(function(d){ applyYtMeta(vid, d);});
 }, 500);
 });
 /* After a song is added from any of the add forms (YouTube URL /
-   search, Drive / MP3 URL, local MP3): on the practice screen the
-   new song loads and plays right away, as before. In 曲 (songs)
-   mode the player is hidden, so the song is only added and the
-   management song list refreshes to show it — nothing starts
-   playing behind the management screen. */
-function afterSongAdded(s){
-if (typeof uiMode !== "undefined" && uiMode === "songs"){
-if (typeof renderMgmtRows === "function") renderMgmtRows();
-return;
+   search, Drive / MP3 URL, local MP3): the song joins the currently
+   selected setlist and starts playing right away, wherever the add
+   happened. "Currently selected" is the setlist open in the
+   セットリスト tab (expandedSetlistId — set when a setlist is opened,
+   created, or jumped to from the practice screen, and defaulting to
+   the initial setlist on open); when none is open it falls back to
+   the active setlist shown on the practice screen (the initial
+   setlist, or the first one containing the current song). A song
+   already in that setlist is not duplicated. Playback switches to
+   the practice screen so the player is visible (the same move as
+   tapping a song in a setlist). Extra songs (a multi-file local
+   add) all join the setlist; the first one plays. Bulk sample
+   loading deliberately does not come through here, so it never
+   hijacks playback or the selected setlist. */
+function currentSetlistForAdd(){
+if (typeof songLists === "undefined" || !songLists.length) return null;
+if (typeof expandedSetlistId !== "undefined" && expandedSetlistId != null){
+var sel = songLists.filter(function(l){ return l.id === expandedSetlistId; })[0];
+if (sel) return sel;
 }
+if (typeof getActiveSetlistInfo === "function"){
+var info = getActiveSetlistInfo();
+if (info && info.list) return info.list;
+}
+return (typeof getInitialSetlist === "function")? getInitialSetlist(): (songLists[0] || null);
+}
+function afterSongAdded(s, extraSongs){
+var added = [s].concat(extraSongs || []);
+var list = currentSetlistForAdd();
+if (!list && typeof seedInitialSetlist === "function"){ seedInitialSetlist(); list = currentSetlistForAdd(); }
+if (list){
+added.forEach(function(x){ if (x && list.songIds.indexOf(x.id) < 0) list.songIds.push(x.id); });
+if (typeof expandedSetlistId !== "undefined") expandedSetlistId = list.id;
+}
+saveLocal();
+if (typeof renderMgmtRows === "function") renderMgmtRows();
 loadSong(s, true);
+if (typeof uiMode !== "undefined" && uiMode !== "practice" && typeof setMode === "function") setMode("practice");
+if (typeof renderSetlistInfo === "function") renderSetlistInfo();
+return list;
 }
 $("addYt").addEventListener("click", function(){
 var url = $("ytUrl").value.trim(), vid = ytId(url);
@@ -4724,10 +4754,18 @@ toast("YouTubeのURLを正しく入れてください"); return;
 }
 var artist = ytAutoArtist;
 function finish(title, art){
+/* Re-adding a video already in the library reuses that song (its
+   loops and list entries stay) instead of creating a duplicate;
+   afterSongAdded still puts it in the selected setlist and plays. */
+var s = songs.filter(function(x){ return x.type === "youtube" && (x.videoId === vid || ytId(x.url || "") === vid); })[0] || null;
+var dup = !!s;
+if (!s){
 var st = nativeStamp();
-var s = { id: mintId("sng_"), title: title || "YouTube動画", artist: art, type:"youtube", url:url, videoId:vid, createdAt: st.createdAt, createdAtEstimated: st.createdAtEstimated};
-songs.push(s); $("ytTitle").value = $("ytUrl").value = ""; ytAutoTitle = ""; ytAutoArtist = "";
-renderSongs(); afterSongAdded(s); toast("追加しました");
+s = { id: mintId("sng_"), title: title || "YouTube動画", artist: art, type:"youtube", url:url, videoId:vid, createdAt: st.createdAt, createdAtEstimated: st.createdAtEstimated};
+songs.push(s);
+}
+$("ytTitle").value = $("ytUrl").value = ""; ytAutoTitle = ""; ytAutoArtist = "";
+renderSongs(); afterSongAdded(s); toast(dup? "この曲は追加済みです": "追加しました");
 }
 var typed = $("ytTitle").value.trim();
 if (typed){ finish(typed, artist); return;}
@@ -4862,20 +4900,22 @@ sub.textContent = (it.channel || "") + (dur? " ・ " + dur: "");
 meta.appendChild(ttl); meta.appendChild(sub);
 var add = document.createElement("span");
 add.className = "btn small primary yt-add";
-/* In 曲 (songs) mode the song is only added (no playback — see
-   afterSongAdded), so the label drops the 「して再生」 there. */
-add.textContent = (typeof uiMode !== "undefined" && uiMode === "songs")? "追加": "追加して再生";
+add.textContent = "追加して再生";
 row.appendChild(img); row.appendChild(meta); row.appendChild(add);
 function doAdd(){
 if (row.classList.contains("added")) return;
 row.classList.add("added");
 add.textContent = "追加済み";
+var s = songs.filter(function(x){ return x.type === "youtube" && (x.videoId === it.videoId || ytId(x.url || "") === it.videoId); })[0] || null;
+var dup = !!s;
+if (!s){
 var st = nativeStamp();
-var s = { id: mintId("sng_"), title: it.title || "YouTube動画", artist: it.channel || "", type: "youtube",
+s = { id: mintId("sng_"), title: it.title || "YouTube動画", artist: it.channel || "", type: "youtube",
 url: "https://www.youtube.com/watch?v=" + it.videoId, videoId: it.videoId, createdAt: st.createdAt, createdAtEstimated: st.createdAtEstimated };
 songs.push(s);
+}
 renderSongs(); afterSongAdded(s);
-toast("追加しました：" + s.title);
+toast(dup? "この曲は追加済みです": "追加しました：" + s.title);
 }
 row.addEventListener("click", doAdd);
 row.addEventListener("keydown", function(e){
@@ -5117,20 +5157,25 @@ toast("YouTubeのリンクは「YouTubeを追加」タブで追加します");
 return;
 }
 var did = driveId(url), s;
-if (did){
+s = songs.filter(function(x){ return (x.type === "drive" || x.type === "audio") && x.url === url; })[0] || null;
+var dup = !!s;
+if (!s){
 var dst = nativeStamp();
+if (did){
 s = { id: mintId("sng_"), title: $("drTitle").value.trim() || "Driveの曲", artist:"Google Drive", type:"drive", url:url,
 playUrl:"https://drive.google.com/uc?export=download&id=" + did, createdAt: dst.createdAt, createdAtEstimated: dst.createdAtEstimated};
 } else {
 s = { id: mintId("sng_"), title: $("drTitle").value.trim() || "MP3 URL", artist:"", type:"audio", url:url, playUrl:url, createdAt: dst.createdAt, createdAtEstimated: dst.createdAtEstimated};
 }
-songs.push(s); $("drTitle").value = $("drUrl").value = "";
-renderSongs(); afterSongAdded(s); toast("追加しました");
+songs.push(s);
+}
+$("drTitle").value = $("drUrl").value = "";
+renderSongs(); afterSongAdded(s); toast(dup? "この曲は追加済みです": "追加しました");
 });
 $("addLocal").addEventListener("click", function(){
 var files = $("localFiles").files;
 if (!files ||!files.length){ toast("MP3ファイルを選んでください"); return;}
-var first = null, added = 0, skipped = 0;
+var first = null, added = 0, skipped = 0, addedSongs = [];
 Array.prototype.forEach.call(files, function(f){
 var isAudio = (f.type && f.type.indexOf("audio/") === 0) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus|webm)$/i.test(f.name || "");
 if (!isAudio || !f.size){ skipped++; return; }
@@ -5138,9 +5183,10 @@ var baseTitle = f.name.replace(/\.[^.]+$/,"");
 /* Re-adding the same file for a restored song whose audio was lost
    revives that song (keeping its loops / list entries) instead of
    creating a duplicate. */
-var s = songs.filter(function(x){ return x.type === "local" && !x.objectUrl && (x.url === f.name || x.title === baseTitle); })[0] || null;
+var s = songs.filter(function(x){ return x.type === "local" && (x.url === f.name || (!x.objectUrl && x.title === baseTitle)); })[0] || null;
 var objUrl = URL.createObjectURL(f);
 if (s){
+if (s.objectUrl && s.objectUrl !== objUrl) URL.revokeObjectURL(s.objectUrl);
 s.url = f.name; s.objectUrl = objUrl; s.playUrl = objUrl;
 s.artist = (s.artist || "").replace(/（再追加が必要）$/, "") || "ローカルファイル";
 } else {
@@ -5148,7 +5194,7 @@ var lst = nativeStamp();
 s = { id: mintId("sng_"), title: baseTitle, artist:"ローカルファイル", type:"local", url:f.name, playUrl:objUrl, objectUrl:objUrl, createdAt: lst.createdAt, createdAtEstimated: lst.createdAtEstimated};
 songs.push(s);
 }
-added++; if (!first) first = s;
+added++; if (!first) first = s; if (addedSongs.indexOf(s) < 0) addedSongs.push(s);
 /* Persist the file itself so the song still plays after the page
    is reopened. Immediate playback uses the object URL above and
    does not wait for this; a refusal (no IndexedDB / quota) is
@@ -5159,7 +5205,7 @@ if (!ok) toast("⚠ MP3ファイル本体を保存できませんでした。ペ
 });
 $("localFiles").value = "";
 if (!added){ toast("音声ファイルを選んでください"); return; }
-renderSongs(); if (first) afterSongAdded(first);
+renderSongs(); if (first) afterSongAdded(first, addedSongs.slice(1));
 toast(added + "曲追加しました" + (skipped? "（音声でない" + skipped + "件は除きました）": ""));
 });
 
