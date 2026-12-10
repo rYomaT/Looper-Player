@@ -1,0 +1,6 @@
+PASS browser fetch rejection -> fetch toast, no success, cleanup :: ["この音源はブラウザから取得できないため書き出せません。MP3をダウンロードしてローカル追加してください"]
+PASS browser decode rejection (real decodeAudioData) -> decode toast, no success, cleanup :: ["音声データを再生できる形式に変換できませんでした。ファイルの形式が、このブラウザで対応していない可能性があります。"]
+PASS browser failures produced no download before success; success downloads once :: ["WAVを書き出しました（元の速度 1.00×）"] files=Synth_riff_0.00-0.50.wav
+PASS browser success WAV header/size :: Synth_riff_0.00-0.50.wav 96044B rate=48000
+PASS browser no page exceptions
+TOTAL 5/5

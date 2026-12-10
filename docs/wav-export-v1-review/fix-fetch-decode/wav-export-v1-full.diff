@@ -1,0 +1,312 @@
+--- a/index.html
++++ b/index.html
+@@ -316,6 +316,9 @@
+ .loop-edit .edit-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+ .loop-edit .edit-actions .btn{flex:1}
+ .loop-edit .edit-actions .btn.primary{flex:1.2}
++.loop-edit .edit-export{display:flex;flex-direction:column;gap:6px}
++.loop-edit .edit-export .btn{width:100%;min-height:3rem}
++.loop-edit .edit-export-note{margin:0;font-size:.8rem;color:var(--ink2);line-height:1.5}
+ 
+ /* Library */
+ .library{margin-bottom:18px}
+@@ -2366,6 +2369,19 @@
+ /* Japanese phrase -> English phrase, for every literal the page
+    renders (static HTML text, placeholders, aria-labels, toasts…). */
+ var PAIRS = [
++["ループ音源を書き出す（WAV）", "Export loop audio (WAV)"],
++["書き出しは保存済みの区間を、練習速度に関係なく元の速度（1.00×）で書き出します", "Exports the saved interval at original speed (1.00×), regardless of practice speed"],
++["YouTubeの音源は書き出せません。ループ設定だけ共有できます", "YouTube audio can't be exported. Only the loop settings can be shared."],
++["この音源はブラウザから取得できないため書き出せません。MP3をダウンロードしてローカル追加してください", "This audio can't be fetched by the browser, so it can't be exported. Download the MP3 and add it locally."],
++["ローカル音源ファイルが見つかりません。再追加してください", "Local audio file not found. Please add it again."],
++["ループ区間が正しくないため書き出せません", "The loop interval is invalid, so it can't be exported."],
++["書き出しサイズが上限を超えるため書き出せません", "The export is too large to write as a WAV file."],
++["WAVの書き出しに失敗しました", "Failed to export the WAV file."],
++["WAVを書き出しました（元の速度 1.00×）", "Exported WAV (original speed 1.00×)"],
++["書き出し中…", "Exporting…"],
++["書き出しファイルは約", "The export file will be about "],
++["MBになります。続けますか？", " MB. Continue?"],
++["書き出す", "Export"],
+ ["設定：各種設定と使い方・解説です。", "Settings and how-to guide"],
+ ["例：Hotel California Eagles", "e.g. Hotel California — Eagles"],
+ ["例：スタジオ録音 2026-11-15", "e.g. Studio recording 2026-11-15"],
+@@ -3491,6 +3507,7 @@
+ var AC = window.AudioContext || window.webkitAudioContext || null;
+ var waCtx = null, waBuffer = null, waSrc = null, waGain = null;
+ var waStartCtx = 0, waStartOff = 0, waPlaying = false, waSongId = null, waDur = 0, seamless = false;
++var exportGen = 0, exportBusy = false; // WAV loop export: generation token + single-flight
+ var lastYtLoopAt = 0;
+ 
+ /* ---------- Sample-data loading control (管理画面「設定」10) ----------
+@@ -4043,6 +4060,247 @@
+ }).catch(function(){ /* CORS等で読めない場合は通常のaudio再生のまま */ });
+ }
+ 
++
++/* ---------- WAV loop export (v1) ----------
++   Exports the SAVED loop interval [a, b] of a local / permitted
++   audio song as 16-bit PCM WAV at source speed 1.00x, whatever the
++   practice speed is. YouTube audio is never extracted: YouTube
++   songs get a disabled button with an explanation. No fade, no
++   sidecar, no checksum in v1.
++   Sample-rate policy (deterministic): a reused waBuffer keeps its
++   decoded rate; a private decode requests waCtx.sampleRate when a
++   playback context exists, otherwise 44100 Hz. The WAV header
++   always carries the actual decoded AudioBuffer.sampleRate, which
++   is not claimed to be the original file's native rate.
++   Race safety: exportGen is incremented in loadSong and at export
++   start; a stale generation (including switch away and back)
++   prevents both the download and any success UI. Cleanup runs in
++   finally on every path. Source buffers, loop definitions and
++   playback state are never mutated. */
++function wavPcm16Sample(x){
++if (typeof x !== "number" || isNaN(x)) return 0;
++var s = x < -1? -1: (x > 1? 1: x);
++return s < 0? Math.round(s * 0x8000): Math.round(s * 0x7FFF);
++}
++function sanitizeFilenamePart(v, fallback){
++var t = String(v == null? "": v).replace(/[\/\\:*?"<>|\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "").trim();
++return t || fallback;
++}
++function exportWavFilename(song, sec){
++var base = sanitizeFilenamePart(song && song.title, "song") + "_" +
++sanitizeFilenamePart(sec && sec.name, "loop") + "_" +
++Number(sec.a).toFixed(2) + "-" + Number(sec.b).toFixed(2);
++if (base.length > 76) base = base.slice(0, 76).replace(/[\s.]+$/, "");
++return (base || "loop") + ".wav";
++}
++/* Validate interval + RIFF limits and compute exact frame range.
++   Returns {ok:true,...} or {ok:false, reason:"invalid"|"riff"}. */
++function wavExportPlan(buffer, a, b){
++if (!buffer || typeof a !== "number" || typeof b !== "number" ||
++!isFinite(a) || !isFinite(b) || a < 0 || b <= a) return { ok:false, reason:"invalid" };
++var rate = buffer.sampleRate, channels = buffer.numberOfChannels;
++if (!rate || !channels || !buffer.length) return { ok:false, reason:"invalid" };
++var start = Math.round(a * rate), end = Math.round(b * rate);
++start = Math.max(0, Math.min(start, buffer.length));
++end = Math.max(0, Math.min(end, buffer.length));
++if (end <= start) return { ok:false, reason:"invalid" };
++var frames = end - start;
++var dataBytes = frames * channels * 2;
++if (36 + dataBytes > 4294967295) return { ok:false, reason:"riff" };
++return { ok:true, start:start, end:end, frames:frames, channels:channels,
++rate:rate, dataBytes:dataBytes, totalBytes:44 + dataBytes };
++}
++function wavHeaderBytes(plan){
++var buf = new ArrayBuffer(44), dv = new DataView(buf);
++function tag(off, str){ for (var i = 0; i < 4; i++) dv.setUint8(off + i, str.charCodeAt(i)); }
++tag(0, "RIFF"); dv.setUint32(4, 36 + plan.dataBytes, true);
++tag(8, "WAVE"); tag(12, "fmt ");
++dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
++dv.setUint16(22, plan.channels, true); dv.setUint32(24, plan.rate, true);
++dv.setUint32(28, plan.rate * plan.channels * 2, true);
++dv.setUint16(32, plan.channels * 2, true); dv.setUint16(34, 16, true);
++tag(36, "data"); dv.setUint32(40, plan.dataBytes, true);
++return new Uint8Array(buf);
++}
++/* Chunked encode (1-second blocks, yielding between chunks so the
++   UI stays responsive and the generation can be re-checked).
++   Chunking bounds the temporary working set; the retained Blob
++   parts still sum to the complete output size. Returns a Blob, or
++   null when the generation went stale mid-encode. */
++function encodeWavPcm16(buffer, plan, isCurrent){
++var parts = [wavHeaderBytes(plan)];
++var chans = [];
++for (var c = 0; c < plan.channels; c++) chans.push(buffer.getChannelData(c).subarray(plan.start, plan.end));
++var chunkFrames = Math.max(1, Math.round(plan.rate));
++var pos = 0;
++function step(){
++if (!isCurrent()) return Promise.resolve(null);
++if (pos >= plan.frames) return Promise.resolve(new Blob(parts, { type:"audio/wav" }));
++var n = Math.min(chunkFrames, plan.frames - pos);
++var out = new Uint8Array(n * plan.channels * 2);
++var dv = new DataView(out.buffer);
++var o = 0;
++for (var i = 0; i < n; i++){
++for (var ch = 0; ch < plan.channels; ch++){
++dv.setInt16(o, wavPcm16Sample(chans[ch][pos + i]), true); o += 2;
++}
++}
++parts.push(out); pos += n;
++return new Promise(function(res){ setTimeout(res, 0); }).then(step);
++}
++return step();
++}
++function privateDecodeRate(){ return (waCtx && waCtx.sampleRate)? waCtx.sampleRate: 44100; }
++function decodeAudioPrivate(arrayBuffer){
++if (!AC) return Promise.reject(new Error("no AudioContext"));
++var ctx = null;
++try { ctx = new AC({ sampleRate: privateDecodeRate() }); }
++catch(e){ ctx = new AC(); }
++var copy = arrayBuffer.slice(0); // decodeAudioData detaches its input
++return ctx.decodeAudioData(copy).then(function(decoded){
++if (ctx.close) ctx.close().catch(function(){});
++return decoded;
++}, function(err){
++if (ctx.close) ctx.close().catch(function(){});
++throw err;
++});
++}
++function localAudioGetP(songId){
++return new Promise(function(res){ localAudioGet(songId, function(blob){ res(blob || null); }); });
++}
++/* Acquire a decoded buffer for the captured song only.
++   Result: {ok:true, buffer, owned} | {ok:false, reason}. */
++function getExportBuffer(captured, isCurrent){
++if (captured.type === "youtube") return Promise.resolve({ ok:false, reason:"youtube" });
++if (waBuffer && waSongId === captured.songId &&
++currentSong === captured.songRef && mode === "audio"){
++return Promise.resolve({ ok:true, buffer:waBuffer, owned:false });
++}
++function decodeFrom(blobOrUrl){
++/* Acquisition (fetch / Blob read) and decode failures are reported
++   as distinct typed results, never as thrown errors: "fetch" for
++   obtaining the bytes, "decode" for decodeAudioData. A stale
++   generation reports "aborted" instead, so no failure toast shows
++   after a song switch. */
++var p;
++try {
++p = (typeof Blob !== "undefined" && blobOrUrl instanceof Blob)?
++blobOrUrl.arrayBuffer():
++fetch(blobOrUrl).then(function(r){ if (!r.ok) throw new Error("fetch " + r.status); return r.arrayBuffer(); });
++} catch(e){ p = Promise.reject(e); }
++return p.then(function(ab){
++if (!isCurrent()) return { ok:false, reason:"aborted" };
++var decoding;
++try { decoding = decodeAudioPrivate(ab); }
++catch(e){ decoding = Promise.reject(e); }
++return decoding.then(function(decoded){
++if (!isCurrent()) return { ok:false, reason:"aborted" };
++return { ok:true, buffer:decoded, owned:true };
++}, function(){
++return { ok:false, reason:isCurrent()? "decode": "aborted" };
++});
++}, function(){
++return { ok:false, reason:isCurrent()? "fetch": "aborted" };
++});
++}
++if (captured.type === "local"){
++return localAudioGetP(captured.songId).then(function(blob){
++if (!isCurrent()) return { ok:false, reason:"aborted" };
++if (blob) return decodeFrom(blob);
++if (captured.playUrl) return decodeFrom(captured.playUrl);
++return { ok:false, reason:"missing" };
++});
++}
++var url = captured.playUrl || captured.url;
++if (!url) return Promise.resolve({ ok:false, reason:"fetch" });
++return decodeFrom(url);
++}
++function askExportConfirm(msg){
++return new Promise(function(resolve){
++var ov = document.createElement("div");
++ov.className = "confirm-overlay";
++ov.innerHTML = '<div class="confirm-card" role="alertdialog" aria-modal="true">' +
++'<p class="confirm-msg"></p><div class="confirm-actions">' +
++'<button class="btn export-confirm-cancel" type="button">キャンセル</button>' +
++'<button class="btn confirm-ok export-confirm-ok" type="button">書き出す</button></div></div>';
++ov.querySelector(".confirm-msg").textContent = msg;
++document.body.appendChild(ov);
++var done = false;
++function finish(v){
++if (done) return; done = true;
++document.removeEventListener("keydown", onKey, true);
++ov.remove(); resolve(v);
++}
++function onKey(e){ if (e.key === "Escape") finish(false); }
++document.addEventListener("keydown", onKey, true);
++ov.querySelector(".export-confirm-ok").addEventListener("click", function(){ finish(true); });
++ov.querySelector(".export-confirm-cancel").addEventListener("click", function(){ finish(false); });
++ov.addEventListener("click", function(e){ if (e.target === ov) finish(false); });
++ov.querySelector(".export-confirm-cancel").focus();
++});
++}
++function exportLoopWav(song, sec, btn){
++if (exportBusy) return Promise.resolve(false);
++if (!song || !sec) return Promise.resolve(false);
++exportBusy = true;
++var myGen = ++exportGen;
++function isCurrent(){ return myGen === exportGen; }
++var captured = { songRef:song, songId:song.id, type:song.type,
++title:song.title, playUrl:song.playUrl || null, url:song.url || null };
++var saved = { id:sec.id, name:sec.name, a:sec.a, b:sec.b };
++var ownedBuffer = null, objectUrl = null;
++var btnLabel = btn? btn.textContent: null;
++if (btn){ btn.disabled = true; btn.textContent = "書き出し中…"; }
++function failToast(reason){
++if (!isCurrent()) return;
++if (reason === "youtube") toast("YouTubeの音源は書き出せません。ループ設定だけ共有できます");
++else if (reason === "missing") toast("ローカル音源ファイルが見つかりません。再追加してください");
++else if (reason === "invalid") toast("ループ区間が正しくないため書き出せません");
++else if (reason === "riff") toast("書き出しサイズが上限を超えるため書き出せません");
++else if (reason === "fetch") toast("この音源はブラウザから取得できないため書き出せません。MP3をダウンロードしてローカル追加してください");
++else if (reason === "decode") toast("音声データを再生できる形式に変換できませんでした。ファイルの形式が、このブラウザで対応していない可能性があります。");
++else if (reason !== "aborted") toast("WAVの書き出しに失敗しました");
++}
++return getExportBuffer(captured, isCurrent).then(function(got){
++if (!isCurrent() || !got.ok){ failToast(got.reason); return false; }
++if (got.owned) ownedBuffer = got.buffer;
++var plan = wavExportPlan(got.buffer, saved.a, saved.b);
++if (!plan.ok){ failToast(plan.reason); return false; }
++var proceed = Promise.resolve(true);
++if (plan.totalBytes > 10 * 1024 * 1024){
++var mb = (plan.totalBytes / (1024 * 1024)).toFixed(1);
++proceed = askExportConfirm("書き出しファイルは約" + mb + "MBになります。続けますか？");
++}
++return proceed.then(function(yes){
++if (!yes || !isCurrent()) return false;
++return encodeWavPcm16(got.buffer, plan, isCurrent).then(function(blob){
++if (!blob || !isCurrent()) return false;
++objectUrl = URL.createObjectURL(blob);
++var a = document.createElement("a");
++a.href = objectUrl;
++a.download = exportWavFilename(captured, saved);
++document.body.appendChild(a); a.click();
++setTimeout(function(){ a.remove(); }, 2000);
++if (!isCurrent()) return false;
++toast("WAVを書き出しました（元の速度 1.00×）");
++return true;
++});
++});
++}).catch(function(){
++/* Fetch/decode failures arrive as typed results above; anything
++   reaching here is an unexpected encode/download error. */
++failToast("error");
++return false;
++}).then(function(result){
++/* finally-equivalent cleanup on every path */
++ownedBuffer = null;
++if (objectUrl){ var u = objectUrl; objectUrl = null; setTimeout(function(){ URL.revokeObjectURL(u); }, 2000); }
++exportBusy = false;
++if (btn && btn.isConnected){ btn.disabled = false; if (btnLabel != null) btn.textContent = btnLabel; }
++return result;
++});
++}
++
+ /* ---------- Player abstraction ---------- */
+ function getTime(){
+ try{
+@@ -4472,6 +4730,7 @@
+ hideYtError(); hideAudioError(); clearAudioWatchdog();
+ clearYtLoadWatchdog(); ytStalled = false; ytLoadRetries = 0;
+ editingLoopId = null; loopEditDraft = null;
++exportGen++; // any in-flight WAV export is now stale
+ waTeardown(); rulerKey = "";
+ clearAB(false);
+ stampTime = null; updateStampView();
+@@ -6146,9 +6405,15 @@
+ '<input type="hidden" class="edit-speed" value="' + curSpeedVal.toFixed(2) + '">' +
+ '</div>' +
+ '<div class="edit-setpick"><button class="btn edit-setpick-btn" type="button">ループセットを選択</button><span class="edit-setpick-summary">' + loopSetTagsHtml(sec) + '</span></div>' +
++'<div class="edit-export"><button class="btn edit-export-wav" type="button"' + (currentSong && currentSong.type === "youtube"? ' disabled': '') + '>ループ音源を書き出す（WAV）</button>' +
++(currentSong && currentSong.type === "youtube"?
++'<p class="edit-export-note">YouTubeの音源は書き出せません。ループ設定だけ共有できます</p>':
++'<p class="edit-export-note">書き出しは保存済みの区間を、練習速度に関係なく元の速度（1.00×）で書き出します</p>') +
++'</div>' +
+ '<div class="edit-actions"><button class="btn primary edit-save" type="button">保存する</button><button class="btn edit-cancel" type="button">キャンセル</button></div>';
+ item.appendChild(editDiv);
+ editDiv.querySelector(".edit-setpick-btn").addEventListener("click", function(){ openLoopSetPopup(currentSong.id, sec.id); });
++editDiv.querySelector(".edit-export-wav").addEventListener("click", function(ev){ exportLoopWav(currentSong, sec, ev.currentTarget); });
+ function syncDraftFromInputs(){
+ if (!loopEditDraft || loopEditDraft.id !== sec.id) return;
+ /* The name input / note textarea exist only after their text in

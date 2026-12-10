@@ -1,0 +1,14 @@
+PASS unit fetch rejection typed reason :: {"ok":false,"reason":"fetch"}
+PASS unit fetch rejection export :: ["この音源はブラウザから取得できないため書き出せません。MP3をダウンロードしてローカル追加してください"]
+PASS unit fetch cleanup
+PASS unit fetch HTTP 404 typed reason :: {"ok":false,"reason":"fetch"}
+PASS unit decode rejection typed reason :: {"ok":false,"reason":"decode"}
+PASS unit decode rejection export :: ["音声データを再生できる形式に変換できませんでした。ファイルの形式が、このブラウザで対応していない可能性があります。"]
+PASS unit decode cleanup
+PASS unit local blob decode rejection :: ["音声データを再生できる形式に変換できませんでした。ファイルの形式が、このブラウザで対応していない可能性があります。"]
+PASS unit success regression unchanged WAV :: before 60B eeaa47bce7d20a8d4ae66c388a3e3a11b9adcca0a14847a3a12badc1d40ee37f after 60B eeaa47bce7d20a8d4ae66c388a3e3a11b9adcca0a14847a3a12badc1d40ee37f
+PASS unit stale decode-failure no download/toast :: []
+PASS unit stale cleanup
+PASS unit stale fetch-failure no download/toast :: []
+PASS unit stale success no download/toast + single-flight :: []
+TOTAL 13/13

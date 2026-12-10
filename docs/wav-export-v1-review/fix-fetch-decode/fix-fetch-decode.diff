@@ -1,0 +1,58 @@
+--- a/index.html
++++ b/index.html
+@@ -4177,15 +4177,30 @@
+ return Promise.resolve({ ok:true, buffer:waBuffer, owned:false });
+ }
+ function decodeFrom(blobOrUrl){
+-var p = (typeof Blob !== "undefined" && blobOrUrl instanceof Blob)?
++/* Acquisition (fetch / Blob read) and decode failures are reported
++   as distinct typed results, never as thrown errors: "fetch" for
++   obtaining the bytes, "decode" for decodeAudioData. A stale
++   generation reports "aborted" instead, so no failure toast shows
++   after a song switch. */
++var p;
++try {
++p = (typeof Blob !== "undefined" && blobOrUrl instanceof Blob)?
+ blobOrUrl.arrayBuffer():
+ fetch(blobOrUrl).then(function(r){ if (!r.ok) throw new Error("fetch " + r.status); return r.arrayBuffer(); });
++} catch(e){ p = Promise.reject(e); }
+ return p.then(function(ab){
+ if (!isCurrent()) return { ok:false, reason:"aborted" };
+-return decodeAudioPrivate(ab).then(function(decoded){
++var decoding;
++try { decoding = decodeAudioPrivate(ab); }
++catch(e){ decoding = Promise.reject(e); }
++return decoding.then(function(decoded){
+ if (!isCurrent()) return { ok:false, reason:"aborted" };
+ return { ok:true, buffer:decoded, owned:true };
++}, function(){
++return { ok:false, reason:isCurrent()? "decode": "aborted" };
+ });
++}, function(){
++return { ok:false, reason:isCurrent()? "fetch": "aborted" };
+ });
+ }
+ if (captured.type === "local"){
+@@ -4242,7 +4257,8 @@
+ else if (reason === "missing") toast("ローカル音源ファイルが見つかりません。再追加してください");
+ else if (reason === "invalid") toast("ループ区間が正しくないため書き出せません");
+ else if (reason === "riff") toast("書き出しサイズが上限を超えるため書き出せません");
+-else if (reason === "fetch" || reason === "decode") toast("この音源はブラウザから取得できないため書き出せません。MP3をダウンロードしてローカル追加してください");
++else if (reason === "fetch") toast("この音源はブラウザから取得できないため書き出せません。MP3をダウンロードしてローカル追加してください");
++else if (reason === "decode") toast("音声データを再生できる形式に変換できませんでした。ファイルの形式が、このブラウザで対応していない可能性があります。");
+ else if (reason !== "aborted") toast("WAVの書き出しに失敗しました");
+ }
+ return getExportBuffer(captured, isCurrent).then(function(got){
+@@ -4270,8 +4286,10 @@
+ return true;
+ });
+ });
+-}).catch(function(err){
+-failToast(err && err.__exportReason? err.__exportReason: "error");
++}).catch(function(){
++/* Fetch/decode failures arrive as typed results above; anything
++   reaching here is an unexpected encode/download error. */
++failToast("error");
+ return false;
+ }).then(function(result){
+ /* finally-equivalent cleanup on every path */

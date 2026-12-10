@@ -1,0 +1,28 @@
+PASS T4 pcm
+PASS T1 frames :: {"ok":true,"start":4410,"end":8820,"frames":4410,"channels":2,"rate":44100,"dataBytes":17640,"totalBytes":17684}
+PASS T2 clamp
+PASS T2 a>=dur reject
+PASS T2 half round
+PASS T3 invalid
+PASS T13 riff reject :: {"ok":false,"reason":"riff"}
+PASS T5/T6 header
+PASS T5 interleave :: 0,-16384,32767,0,-32768,32767,16384,-32768
+PASS T7 unchanged
+PASS T5 mono rate
+PASS T20 filename :: a b c_x y_1.00-2.00.wav
+PASS T20 cap jp fallback :: ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ.wav
+PASS T20 empty
+PASS T10 encode abort null
+PASS T19 youtube
+PASS T9 identity reuse
+PASS T9 identity mismatch no reuse :: {"ok":false,"reason":"missing"}
+PASS T16 cors typed fetch result
+PASS T8/T18 export 1.00x both speeds :: {"ok1":true,"ok2":true,"sizes":[60,60],"toastMsgs":["WAVを書き出しました（元の速度 1.00×）","WAVを書き出しました（元の速度 1.00×）"]}
+PASS busy reset
+PASS T10 stale no download/toast :: {"staleResult":false,"dl":0,"toastMsgs":[]}
+PASS T11 single-flight
+PASS busy reset after stale
+PASS rate policy waCtx
+PASS rate policy fallback
+PASS T3/T18 invalid no download :: ループ区間が正しくないため書き出せません
+TOTAL 27/27
